@@ -527,9 +527,12 @@ func _cast_look_pass() -> bool:
 	for k in CastLook.Style.size():
 		var scored := _practice_attempts()
 		var saw_arm := [false]
+		var saw_body := [false]
 		var watch := func():
 			if angler.shows_arm():
 				saw_arm[0] = true
+			if angler.body_frame() >= 0:
+				saw_body[0] = true
 		process_frame.connect(watch)
 		await _cast_once(0)
 		process_frame.disconnect(watch)
@@ -538,6 +541,9 @@ func _cast_look_pass() -> bool:
 			return false
 		if saw_arm[0] != (_cast.look_style == CastLook.Style.CUTOUT):
 			_fail("Cast look %s: the cutout arm showed %s" % [CastLook.style_name(_cast.look_style), saw_arm[0]])
+			return false
+		if saw_body[0] != (_cast.look_style == CastLook.Style.BODY):
+			_fail("Cast look %s: the body frames showed %s" % [CastLook.style_name(_cast.look_style), saw_body[0]])
 			return false
 		if not await _wait_for(func(): return _cast.model.state == CastModel.State.IDLE, 3.0):
 			_fail("Practice didn't reel the line back in")

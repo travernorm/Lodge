@@ -14,6 +14,7 @@ enum Style {
 	SNAP,    ## Today: the rod jumps between three poses.
 	SWEEP,   ## A: the rod sweeps smoothly through the stroke and bends under load.
 	CUTOUT,  ## B: a cutout forearm and the rod snap together to a few fixed angles.
+	BODY,    ## C: the whole body casts (frames from the Blender rig), the rod sweeps as in A.
 }
 
 ## Which version the game starts on.
@@ -48,6 +49,30 @@ enum Style {
 @export var snap_angles_deg := PackedFloat32Array([-35.0, -5.0, 25.0, 50.0, 75.0])
 
 
+@export_group("C: body frames")
+## The angler's cast, one row of frames per view (S, SE, E, NE, N, NW, W, SW,
+## like the idle sheet), square cells the idle's size. CastPose.body_frame()
+## says which frame shows. Drop a new sheet in the same layout over the file to
+## swap the art.
+@export var body_sheet: Texture2D
+## Where his rod hand is in each frame, in the sheet's cell pixels: 8 frames for
+## each view, views in the sheet's row order. The rod is drawn from here.
+@export var body_hands := PackedVector2Array()
+
+
 ## The name shown on screen for a style.
 static func style_name(s: Style) -> String:
-	return ["Off: snap poses (today)", "A: rod sweep", "B: cutout arm"][s]
+	return ["Off: snap poses (today)", "A: rod sweep", "B: cutout arm", "C: whole body (Blender)"][s]
+
+
+## How many frames each view of the body sheet holds.
+func body_frames() -> int:
+	if body_sheet == null:
+		return 0
+	return roundi(body_sheet.get_width() / (body_sheet.get_height() / 8.0))
+
+
+## The rod hand in `frame` of `view`, in cell pixels from the cell's top left.
+func body_hand(view: int, frame: int) -> Vector2:
+	var i := view * body_frames() + frame
+	return body_hands[i] if i >= 0 and i < body_hands.size() else Vector2.INF

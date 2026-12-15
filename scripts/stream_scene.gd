@@ -115,6 +115,8 @@ func _ready() -> void:
 	add_child(_view)
 	move_child(_view, 0)
 	add_child(_walker)
+	if _cast != null:
+		_walker.cast_look = _cast.look
 	_parts_added = true
 	if _grass != null:
 		_grass.setup(river)
@@ -151,7 +153,7 @@ func _process(delta: float) -> void:
 			break
 	_view.tick(delta, visible_rect())
 	_walker.show_rod(rod_tip(), _cast.rod_butt() * ROD_LENGTH if _cast != null else Vector2.ZERO,
-		_cast != null and _cast.shows_arm())
+		_cast != null and _cast.shows_arm(), _cast.body_frame() if _cast != null else -1)
 
 
 ## A streamed section: the streamer draws the ground under everything and hands
@@ -273,6 +275,12 @@ func rod_tip() -> Vector2:
 
 func hand_position() -> Vector2:
 	return _walker.hand_position()
+
+
+## His hand standing still (Angler.rest_hand_position): the cast look's body
+## frames move hand_position() but never this.
+func rest_hand_position() -> Vector2:
+	return _walker.rest_hand_position()
 
 
 ## The casting controller poses the rod during a cast; otherwise the right stick

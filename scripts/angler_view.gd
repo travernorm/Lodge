@@ -22,7 +22,9 @@ extends Node2D
 ## butt section points one way and the tip lags behind, drawn as a curve. In
 ## version B a cutout forearm rides a Bone2D in a small Skeleton2D rig, laid
 ## along the rod's butt so the rod reads as part of his arm. The forearm piece
-## is a stand-in until there is PixelLab art for it.
+## is a stand-in until there is PixelLab art for it. In version C the whole
+## body casts: the owner hands over a frame of the look's body sheet, drawn in
+## place of the idle view, and the rod leaves the painted hand.
 
 ## How big one view (one square cell of the sheet) is drawn, in screen pixels.
 ## 24 = half the painted 48 px, which makes him about 23 px tall.
@@ -46,6 +48,8 @@ var _walked := 0.0  # px since he started walking; 0 while standing
 var _hand := Vector2.ZERO
 var _tip := Vector2.ZERO
 var _butt := Vector2.ZERO  # the rod's butt section, from the hand (px); ZERO = straight rod
+var _body: Texture2D  # version C's body sheet while a cast frame shows, else null
+var _body_frame := -1
 ## Version B's rig: a Skeleton2D holding one Bone2D, the forearm, which carries
 ## the arm piece. Hidden unless the cast shows the arm.
 var _rig: Skeleton2D
@@ -82,8 +86,10 @@ static func add_to(parent: Node) -> AnglerView:
 ## walks that way; otherwise he stands facing `toward`.
 ## `butt` (px from the hand) is where the rod's butt section points while a cast
 ## bends it; ZERO draws it straight. `arm` shows the cutout forearm along it.
+## `body` and `body_frame` show that frame of a cast sheet (one row per view)
+## instead of the idle view.
 func show_angler(feet: Vector2, toward: Vector2, hand: Vector2, tip: Vector2,
-		butt := Vector2.ZERO, arm := false) -> void:
+		butt := Vector2.ZERO, arm := false, body: Texture2D = null, body_frame := -1) -> void:
 	var step := feet - _feet if _shown else Vector2.ZERO
 	_feet = feet
 	_shown = true
@@ -97,6 +103,8 @@ func show_angler(feet: Vector2, toward: Vector2, hand: Vector2, tip: Vector2,
 	_hand = hand.floor() - position
 	_tip = tip.floor() - position
 	_butt = butt
+	_body = body if body_frame >= 0 else null
+	_body_frame = body_frame if _body != null else -1
 	_rig.visible = arm and butt != Vector2.ZERO
 	if _rig.visible:
 		_forearm.position = (_hand - butt.normalized() * FOREARM_PX).round()
@@ -112,6 +120,11 @@ func shows_arm() -> bool:
 ## The forearm bone's angle on screen (radians), for tests.
 func arm_angle() -> float:
 	return _forearm.rotation
+
+
+## Which frame of the cast body sheet shows (version C), or -1, for tests.
+func body_frame() -> int:
+	return _body_frame
 
 
 ## Which view shows, for tests and the debug overlay.
@@ -149,7 +162,9 @@ static func body_rect() -> Rect2:
 
 func _draw() -> void:
 	var frame := walk_frame()
-	if frame >= 0:
+	if _body != null:
+		draw_texture_rect_region(_body, body_rect(), walk_rect(_body, _facing, _body_frame))
+	elif frame >= 0:
 		draw_texture_rect_region(walk_sheet, body_rect(), walk_rect(walk_sheet, _facing, frame))
 	elif sheet != null:
 		draw_texture_rect_region(sheet, body_rect(), FlyView.frame_rect(sheet, _facing))

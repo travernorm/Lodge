@@ -155,7 +155,7 @@ func _draw() -> void:
 
 func _target_point() -> Vector2:
 	var turn: float = _stream.facing_angle()
-	var tip: Vector2 = _stream.hand_position() + Vector2(0, -_stream.ROD_LENGTH).rotated(turn)
+	var tip: Vector2 = _stream.rest_hand_position() + Vector2(0, -_stream.ROD_LENGTH).rotated(turn)
 	return tip + Vector2(0, -WorldScale.to_px(TARGET_REACH[target_index])).rotated(turn)
 
 
@@ -163,7 +163,7 @@ func _target_point() -> Vector2:
 func _draw_ruler() -> void:
 	# Drawn as if facing up the screen, then turned to face the water.
 	var turn: float = _stream.facing_angle()
-	var hand: Vector2 = _stream.hand_position()
+	var hand: Vector2 = _stream.rest_hand_position()
 	draw_set_transform(hand.floor(), turn)
 	var tip := Vector2(0, -_stream.ROD_LENGTH)
 	var x := tip.x + 26.0

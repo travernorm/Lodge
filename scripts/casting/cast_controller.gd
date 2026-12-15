@@ -134,7 +134,13 @@ func rod_tilt() -> float:
 
 ## How far the rod's tip lags its butt right now, in degrees (version A only).
 func rod_bend() -> float:
-	return CastPose.bend(look, model.state, model.stroke_progress()) if look_style == CastLook.Style.SWEEP else 0.0
+	var bends := look_style == CastLook.Style.SWEEP or look_style == CastLook.Style.BODY
+	return CastPose.bend(look, model.state, model.stroke_progress()) if bends else 0.0
+
+
+## Which frame of the look's body sheet shows (version C), or -1 for the idle view.
+func body_frame() -> int:
+	return CastPose.body_frame(model.state, model.stroke_progress()) if look_style == CastLook.Style.BODY else -1
 
 
 ## Where the rod's butt section points on screen (scaled like rod_pose()), or
@@ -154,9 +160,10 @@ func shows_arm() -> bool:
 ## Where the fly leaves the rod: the tip laid straight along the aim, whatever
 ## the cast look draws, so the look on trial never moves where the fly lands.
 func _release_tip() -> Vector2:
-	var hand: Vector2 = _stream.hand_position()
+	var hand: Vector2 = _stream.rest_hand_position()
 	var pose := rod_pose()
-	var rod_px := hand.distance_to(_stream.rod_tip()) / pose.length() if pose.length() > 0.01 else 0.0
+	var drawn: Vector2 = _stream.hand_position()
+	var rod_px := drawn.distance_to(_stream.rod_tip()) / pose.length() if pose.length() > 0.01 else 0.0
 	return hand + model.aim_direction() * rod_px
 
 
