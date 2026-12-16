@@ -37,8 +37,12 @@ const COL_RING := Color(1, 1, 1, 0.8)
 
 var model: CastModel
 var fly_pos := Vector2.ZERO
-## The cast look version on trial. Starts as the look's style; practice mode steps it.
-var look_style := CastLook.Style.SNAP
+## The cast look on trial (version and C's line lag). Practice mode steps it.
+var trial: CastLookTrial
+## The version on trial, for the practice header and tests.
+var look_style: CastLook.Style:
+	get:
+		return trial.style
 
 var _stream: Node2D
 var _fishing: Node
@@ -53,6 +57,10 @@ var _flight_to := Vector2.ZERO
 var _tugged_stroke := -1.0
 var _snagged := false
 var _fly_view: FlyView
+## The line's end as last drawn, where it hung as this stroke began, and when (look C).
+var _line_last := Vector2.ZERO
+var _line_from := Vector2.ZERO
+var _line_phase := -1.0
 
 
 func _ready() -> void:
@@ -61,7 +69,7 @@ func _ready() -> void:
 	_stream = get_parent() as Node2D
 	_fishing = _stream.get_node_or_null(^"Fishing")
 	model = CastModel.new(tuning, 0, rules)
-	look_style = look.style
+	trial = CastLookTrial.new(look)
 	model.feedback.connect(show_message)
 	model.delivered.connect(_on_delivered)
 	model.landed.connect(_on_landed)
@@ -103,9 +111,9 @@ func allows_walking() -> bool:
 func rod_pose() -> Vector2:
 	var dir := model.aim_direction()
 	var turn := model.facing_angle
-	var deg := rod_tilt()
+	var deg := trial.tilt(model)
 	if deg != CastPose.NONE:
-		return CastPose.on_screen(look, deg - rod_bend(), dir, Vector2.RIGHT.rotated(turn))
+		return CastPose.on_screen(look, deg - trial.bend(model), dir, Vector2.RIGHT.rotated(turn))
 	match model.state:
 		CastModel.State.BACK, CastModel.State.GAP:
 			return (-dir + Vector2(0.6, 0.0).rotated(turn)).normalized()
@@ -123,30 +131,15 @@ func rod_pose() -> Vector2:
 	return Vector2.ZERO
 
 
-## The rod's tilt for the cast look on trial (CastPose), or CastPose.NONE when
-## the old snap poses (or the stick) aim it.
-func rod_tilt() -> float:
-	if look_style == CastLook.Style.SNAP:
-		return CastPose.NONE
-	var deg := CastPose.tilt(look, model.state, model.stroke_progress(), model.flight_progress())
-	return CastPose.snapped(look, deg) if look_style == CastLook.Style.CUTOUT else deg
-
-
-## How far the rod's tip lags its butt right now, in degrees (version A only).
-func rod_bend() -> float:
-	var bends := look_style == CastLook.Style.SWEEP or look_style == CastLook.Style.BODY
-	return CastPose.bend(look, model.state, model.stroke_progress()) if bends else 0.0
-
-
 ## Which frame of the look's body sheet shows (version C), or -1 for the idle view.
 func body_frame() -> int:
-	return CastPose.body_frame(model.state, model.stroke_progress()) if look_style == CastLook.Style.BODY else -1
+	return trial.body_frame(model)
 
 
 ## Where the rod's butt section points on screen (scaled like rod_pose()), or
 ## ZERO when the cast isn't posing it. The tip (rod_pose) lags it while the rod bends.
 func rod_butt() -> Vector2:
-	var deg := rod_tilt()
+	var deg := trial.tilt(model)
 	if deg == CastPose.NONE:
 		return Vector2.ZERO
 	return CastPose.on_screen(look, deg, model.aim_direction(), Vector2.RIGHT.rotated(model.facing_angle))
@@ -154,7 +147,7 @@ func rod_butt() -> Vector2:
 
 ## Version B draws the cutout forearm while the rod is posed by the cast.
 func shows_arm() -> bool:
-	return look_style == CastLook.Style.CUTOUT and rod_tilt() != CastPose.NONE
+	return look_style == CastLook.Style.CUTOUT and trial.tilt(model) != CastPose.NONE
 
 
 ## Where the fly leaves the rod: the tip laid straight along the aim, whatever
@@ -167,10 +160,10 @@ func _release_tip() -> Vector2:
 	return hand + model.aim_direction() * rod_px
 
 
-## Steps to the next cast look version and says which on screen.
+## Steps to the next cast look trial and says which on screen.
 func next_look_style() -> void:
-	look_style = ((look_style + 1) % CastLook.Style.size()) as CastLook.Style
-	show_message("Cast look %s" % CastLook.style_name(look_style), 1.0)
+	trial.next()
+	show_message("Cast look %s" % trial.display_name(), 1.0)
 
 
 func debug_lines() -> PackedStringArray:
@@ -240,6 +233,11 @@ func _on_landed(presentation: String, quality: float) -> void:
 func _draw() -> void:
 	_fly_view.clear()
 	var tip: Vector2 = _stream.rod_tip()
+	if not model.is_busy():
+		_line_last = fly_pos if model.state == CastModel.State.LANDED else tip
+	if model.phase_start != _line_phase:
+		_line_phase = model.phase_start
+		_line_from = _line_last
 	match model.state:
 		CastModel.State.BACK, CastModel.State.GAP, CastModel.State.BACK_TO_FORWARD:
 			_draw_back_cast(tip)
@@ -262,30 +260,40 @@ func _line_end(tip: Vector2, unroll: float) -> Vector2:
 	return tip + model.aim_direction() * WorldScale.to_px(model.line_out) * clampf(unroll, 0.05, 1.0)
 
 
+## The line's end: `target` once unrolled `u` of the way, travelling there from
+## where it hung as the stroke began when there is a line lag.
+func _lagged_end(target: Vector2, u: float) -> Vector2:
+	_line_last = target if trial.line_lag() <= 0.0 else _line_from.lerp(target, clampf(u, 0.0, 1.0))
+	return _line_last
+
+
 func _draw_back_cast(tip: Vector2) -> void:
 	var p := model.stroke_progress() if model.state == CastModel.State.BACK else 1.0
+	var u := trial.line_unroll(p, model.phase_ideal)
 	var dir := -model.aim_direction()
-	var reach := WorldScale.to_px(model.line_out) * BACK_CAST_SCALE * clampf(p, 0.1, 1.0)
-	var end := tip + dir * reach
+	var reach := WorldScale.to_px(model.line_out) * BACK_CAST_SCALE * clampf(u, 0.1, 1.0)
+	var end := _lagged_end(tip + dir * reach, u)
 	# Late: the line sinks toward the grass.
 	var lateness := maxf(0.0, (p - 1.0) * model.phase_ideal / tuning.drop_time)
 	var height := LINE_HEIGHT * (1.0 - clampf(lateness, 0.0, 1.0))
-	var loop := (1.0 - clampf(p, 0.0, 1.0)) * 6.0
+	var loop := (1.0 - clampf(u, 0.0, 1.0)) * 6.0
 	_draw_airborne_line(tip, end, height, loop)
 
 
 func _draw_forward_cast(tip: Vector2) -> void:
 	var p := model.stroke_progress() if model.state == CastModel.State.FORWARD else 1.0
-	var end := _line_end(tip, p)
+	var u := trial.line_unroll(p, model.phase_ideal)
+	var end := _lagged_end(_line_end(tip, u), u)
 	var lateness := maxf(0.0, (p - 1.0) * model.phase_ideal / tuning.drop_time)
 	var height := LINE_HEIGHT * (1.0 - clampf(lateness, 0.0, 1.0))
-	var loop := (1.0 - clampf(p, 0.0, 1.0)) * 8.0
+	var loop := (1.0 - clampf(u, 0.0, 1.0)) * 8.0
 	_draw_airborne_line(tip, end, height, loop)
 
 
 func _draw_flight(tip: Vector2) -> void:
 	var t := model.flight_progress()
 	var pos := _flight_from.lerp(_flight_to, t)
+	_line_last = pos
 	var height := LINE_HEIGHT * (1.0 - t)
 	_draw_airborne_line(tip, pos, height, 2.0)
 
