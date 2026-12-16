@@ -66,8 +66,10 @@ func _run(main: Node) -> void:
 	trout.species.selectivity = 0.0  # whatever species it is, it takes the tied-on fly
 	trout.resting = false  # and isn't slow to come up for a dry (REQ-0011)
 	# Move it under wherever the cast is headed, as the fly leaves the rod.
-	cast.model.delivered.connect(func(offset: Vector2, _q: float):
-		trout.lie = WorldScale.vec_to_m(main.rod_tip()) + offset
+	# (The cast node has already worked out where the fly will land: the rod
+	# tip drawn by the cast look can sit off the tip the fly leaves from.)
+	cast.model.delivered.connect(func(_offset: Vector2, _q: float):
+		trout.lie = WorldScale.vec_to_m(cast._flight_to)
 		trout.pos = trout.lie)
 
 	# Play one real cast through the input system: R back cast, overlap into L,

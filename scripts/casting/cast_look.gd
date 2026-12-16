@@ -58,6 +58,12 @@ enum Style {
 ## Where his rod hand is in each frame, in the sheet's cell pixels: 8 frames for
 ## each view, views in the sheet's row order. The rod is drawn from here.
 @export var body_hands := PackedVector2Array()
+## How long (s) the line in the air waits before it follows the rod, one entry
+## per trial that practice steps through (Square / M). The line then catches up
+## so it still straightens on the beat; only the look changes.
+@export var line_lags_s := PackedFloat32Array([0.0, 0.08, 0.16])
+## Which of line_lags_s the game starts on.
+@export var line_lag_index := 1
 
 
 ## The name shown on screen for a style.

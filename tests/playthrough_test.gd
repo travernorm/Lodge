@@ -519,12 +519,14 @@ func _cast_once(false_casts: int) -> void:
 
 
 ## In practice with the line in, Square / M steps through every cast look and
-## back round. Each look casts and lands; during B's cast the angler shows the
-## cutout forearm and the rod tip sits on one of B's fixed angles.
+## back round, C once per line lag. Each look casts and lands; during B's cast
+## the angler shows the cutout forearm, and during C's the body frames.
 func _cast_look_pass() -> bool:
-	var start: int = _cast.look_style
+	var trial: CastLookTrial = _cast.trial
+	var start := trial.display_name()
 	var angler: AnglerView = _main._angler
-	for k in CastLook.Style.size():
+	var trials := CastLook.Style.size() - 1 + trial.look.line_lags_s.size()
+	for k in trials:
 		var scored := _practice_attempts()
 		var saw_arm := [false]
 		var saw_body := [false]
@@ -537,26 +539,26 @@ func _cast_look_pass() -> bool:
 		await _cast_once(0)
 		process_frame.disconnect(watch)
 		if _practice_attempts() != scored + 1:
-			_fail("Cast look %s: the cast didn't land" % CastLook.style_name(_cast.look_style))
+			_fail("Cast look %s: the cast didn't land" % trial.display_name())
 			return false
 		if saw_arm[0] != (_cast.look_style == CastLook.Style.CUTOUT):
-			_fail("Cast look %s: the cutout arm showed %s" % [CastLook.style_name(_cast.look_style), saw_arm[0]])
+			_fail("Cast look %s: the cutout arm showed %s" % [trial.display_name(), saw_arm[0]])
 			return false
 		if saw_body[0] != (_cast.look_style == CastLook.Style.BODY):
-			_fail("Cast look %s: the body frames showed %s" % [CastLook.style_name(_cast.look_style), saw_body[0]])
+			_fail("Cast look %s: the body frames showed %s" % [trial.display_name(), saw_body[0]])
 			return false
 		if not await _wait_for(func(): return _cast.model.state == CastModel.State.IDLE, 3.0):
 			_fail("Practice didn't reel the line back in")
 			return false
-		var before: int = _cast.look_style
+		var before := trial.display_name()
 		await _tap(&"mend")
-		if _cast.look_style != (before + 1) % CastLook.Style.size():
-			_fail("Square / M in practice didn't step the cast look (still %d)" % _cast.look_style)
+		if trial.display_name() == before:
+			_fail("Square / M in practice didn't step the cast look (still %s)" % before)
 			return false
-	if _cast.look_style != start:
+	if trial.display_name() != start:
 		_fail("The cast looks didn't come back round")
 		return false
-	print("  ok    cast looks: %d versions stepped with Square / M, each cast and landed" % CastLook.Style.size())
+	print("  ok    cast looks: %d trials stepped with Square / M, each cast and landed" % trials)
 	return true
 
 

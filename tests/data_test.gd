@@ -444,6 +444,10 @@ func _test_cast_looks(looks: Dictionary) -> void:
 		_check(look.back_stop_deg < look.forward_stop_deg, "cast look %s: the back stop is behind the forward stop" % stem)
 		_check(look.forward_stop_deg <= look.follow_through_deg, "cast look %s: the follow-through is at or below the forward stop" % stem)
 		_check(not look.snap_angles_deg.is_empty(), "cast look %s: version B has angles to snap to" % stem)
+		_check(not look.line_lags_s.is_empty() and look.line_lag_index >= 0 and look.line_lag_index < look.line_lags_s.size(),
+			"cast look %s: C starts on one of its line lags" % stem)
+		for lag in look.line_lags_s:
+			_check(lag >= 0.0 and lag < 0.3, "cast look %s: line lag %.2f s is between 0 and 0.3 s" % [stem, lag])
 	var cast := _main.get_node_or_null(^"Cast")
 	_check(cast != null, "scene: Main has a Cast node")
 	if cast != null:

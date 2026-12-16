@@ -202,7 +202,7 @@ func _draw_header() -> void:
 	var kw := font.get_string_size(keys, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 	draw_string(font, Vector2(w - kw - 4, 9), keys, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_DIM)
 	draw_multiline_string(font, Vector2(4, 18), rules.description, HORIZONTAL_ALIGNMENT_LEFT, w - 8, 8, 2, COL_DIM)
-	draw_string(font, Vector2(4, 41), "Look %s" % CastLook.style_name(_cast.look_style), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_GOOD)
+	draw_string(font, Vector2(4, 41), "Look %s" % _cast.trial.display_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_GOOD)
 
 
 ## Each stroke of the current (or last) cast as a bar: its length is how long
