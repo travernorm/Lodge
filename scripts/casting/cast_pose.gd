@@ -63,5 +63,25 @@ static func on_screen(look: CastLook, deg: float, aim: Vector2, rod_side: Vector
 	return v.limit_length(1.0)
 
 
+## Which frame of the body sheet (version C) shows: the frames are ready, lift,
+## load, back stop, drift, drive, stop and follow-through, in that order. -1
+## when no cast is in the air (he stands in his idle view).
+static func body_frame(state: CastModel.State, progress: float) -> int:
+	match state:
+		CastModel.State.BACK:
+			if progress >= 1.0:
+				return 4  # held past the stop: the rod drifts back
+			return 1 if progress < 0.35 else (2 if progress < 0.75 else 3)
+		CastModel.State.GAP, CastModel.State.BACK_TO_FORWARD:
+			return 3
+		CastModel.State.FORWARD:
+			return 5 if progress < 0.6 else 6
+		CastModel.State.FORWARD_TO_BACK:
+			return 6
+		CastModel.State.FLIGHT:
+			return 7
+	return -1
+
+
 static func _eased(look: CastLook, progress: float) -> float:
 	return ease(clampf(progress, 0.0, 1.0), look.stroke_ease)

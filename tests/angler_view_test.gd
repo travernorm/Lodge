@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_test_drawn_first()
 	_test_walk_sheet()
 	_test_walking()
+	_test_body_frame()
 	if _failures == 0:
 		print("Angler view tests passed.")
 		quit(0)
@@ -97,6 +98,29 @@ func _test_walking() -> void:
 	view.show_angler(p, Vector2.UP, p + hand, p + tip)
 	_check(view.walk_frame() == 0 and view.facing() == FlyView.Facing.WEST, "walking again starts the cycle from its first frame")
 	view.free()
+
+
+## Cast look C: a body frame shows in place of the idle view, and the rod
+## leaves the painted hand of that frame.
+func _test_body_frame() -> void:
+	var look: CastLook = preload("res://data/cast_looks/default.tres")
+	var angler := Angler.new()
+	angler.feet = Vector2(100, 100)
+	angler.cast_look = look
+	var rest := angler.hand_position()
+	angler.show_rod(Vector2(100, 60), Vector2.ZERO, false, 3)
+	_check(angler.view.body_frame() == 3, "the cast's body frame shows")
+	var cell_hand := look.body_hand(angler.view.facing(), 3)
+	var want := Vector2(100, 100) + AnglerView.body_rect().position + cell_hand * 0.5
+	_check(angler.hand_position().is_equal_approx(want), "the rod leaves the painted hand (%s, want %s)" % [angler.hand_position(), want])
+	_check(angler.hand_position() != rest, "the back stop's hand isn't the resting hand")
+	_check(angler.rest_hand_position() == rest, "the resting hand (what the cast lands from) doesn't move with the frames")
+	angler.show_rod(Vector2(100, 60), Vector2.ZERO, false, -1)
+	_check(angler.view.body_frame() == -1 and angler.hand_position() == rest, "after the cast he stands with the rod in the resting hand")
+	angler.cast_look = null
+	angler.show_rod(Vector2(100, 60), Vector2.ZERO, false, 3)
+	_check(angler.view.body_frame() == -1, "without a cast look there is no body frame")
+	angler.free()
 
 
 func _check(ok: bool, what: String) -> void:

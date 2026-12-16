@@ -21,6 +21,11 @@ var feet := Vector2.ZERO
 var facing := Vector2.UP
 ## Draws him (Traver's sprite) and the rod.
 var view: AnglerView
+## The cast look, for its body frames (version C); set by the stream scene.
+var cast_look: CastLook
+
+## The body frame showing (version C), or -1 for his idle or walk views.
+var _body_frame := -1
 
 var _river: RiverField
 ## The world's size (px), and whether the river winds (a stretch) or is the
@@ -60,14 +65,31 @@ func facing_angle() -> float:
 	return Vector2.UP.angle_to(facing)
 
 
+## Where he holds the rod. While a body frame shows (cast look C) it is the
+## painted hand in that frame, so the rod stays in his hand as he casts.
 func hand_position() -> Vector2:
+	if _body_frame >= 0 and cast_look != null:
+		var hand := cast_look.body_hand(view.facing(), _body_frame)
+		if hand != Vector2.INF:
+			var cell := cast_look.body_sheet.get_height() / float(FlyView.VIEWS)
+			var body := AnglerView.body_rect()
+			return feet + body.position + hand * body.size.x / cell
+	return rest_hand_position()
+
+
+## Where his rod hand is when he stands: what the cast lands from and the
+## practice marks measure from, so the cast look never moves them.
+func rest_hand_position() -> Vector2:
 	return feet + Vector2(3, -9)
 
 
 ## Draws him with the rod from his hand to `tip` (px); `butt` and `arm` pose
-## the rod during a cast (cast look B).
-func show_rod(tip: Vector2, butt: Vector2, arm: bool) -> void:
-	view.show_angler(feet, facing, hand_position(), tip, butt, arm)
+## the rod during a cast (cast look B); `body_frame` is the cast look's body
+## frame to show (version C), -1 for none.
+func show_rod(tip: Vector2, butt: Vector2, arm: bool, body_frame := -1) -> void:
+	_body_frame = body_frame if cast_look != null and cast_look.body_sheet != null else -1
+	var sheet: Texture2D = cast_look.body_sheet if _body_frame >= 0 else null
+	view.show_angler(feet, facing, hand_position(), tip, butt, arm, sheet, _body_frame)
 
 
 ## The direction from his hand to the middle of the nearest river; on a
