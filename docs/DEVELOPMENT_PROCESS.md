@@ -165,3 +165,7 @@ Several PRs are often open at once and have conflicted before. To keep that mana
 ## Step 8: Handoff
 
 * Summarize what changed, how to try it (with DualSense and keyboard controls), what to watch for, which systems it touched and how they were checked, the merge order with other open PRs, and the GitHub Desktop pull steps. Do not merge; Traver decides.
+
+## The nightly loop
+
+The Mac Mini also works on its own overnight under these same rules (docs/NIGHTLY.md). It builds only what's Approved in `docs/nightly/BACKLOG.md`, small-track fixes and Traver's PR comments, drafts REQs for the rest, and hands off one PR each morning. When a nightly PR and another PR touch the same files, treat it like any other open PR for merge order.

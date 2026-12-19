@@ -3,6 +3,8 @@ name: Web build
 # Exports the game for the browser and publishes it to GitHub Pages on every
 # merge to main, so it can be played at https://travernorm.github.io/Lodge/
 # without opening Godot. One-time setup: Settings > Pages > Source: GitHub Actions.
+# The newest nightly build (the latest nightly-* release, see docs/NIGHTLY.md)
+# goes to /nightly/; the Mac Mini starts this workflow when a night is done.
 
 on:
   push:
@@ -56,6 +58,22 @@ jobs:
           mkdir -p build/web
           ./godot --headless --path . --export-release "Web" build/web/index.html
           test -f build/web/index.wasm
+
+      - name: Export the newest nightly build to /nightly/
+        # A broken nightly never blocks publishing main.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" --jq '[.[] | select(.tag_name | startswith("nightly-"))][0].tag_name // empty')"
+          if [ -z "$tag" ]; then echo "No nightly release yet."; exit 0; fi
+          git fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+          git worktree add ../nightly "$tag"
+          ./godot --headless --path ../nightly --import
+          mkdir -p build/web/nightly
+          ./godot --headless --path ../nightly --export-release "Web" "$PWD/build/web/nightly/index.html"
+          test -f build/web/nightly/index.wasm
+          echo "Nightly $tag exported to /nightly/."
 
       - uses: actions/upload-pages-artifact@v5
         with:
