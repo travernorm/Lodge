@@ -246,6 +246,10 @@ Open the debug overlay with View (Create on a PS5 pad). Use it to check that the
 
 `export_presets.cfg` has a **Web** preset (single-threaded, so it runs on GitHub Pages without special headers). `.github/workflows/web.yml` exports it and publishes it to GitHub Pages on every push to `main`, or when run by hand from the Actions tab. It needs one setting: **Settings → Pages → Source: GitHub Actions**. To build it locally, install the Godot export templates (Editor → Manage Export Templates), then **Project → Export → Web**, and serve `build/web/` with any static server (for example `python3 -m http.server` in that folder). Opening `index.html` straight from disk doesn't work.
 
+## Nightly loop
+
+The Mac Mini works on the game each night inside a budget and opens one pull request each morning with a report, a video and a browser build at https://travernorm.github.io/Lodge/nightly/. Setup, budget and how to give feedback: [NIGHTLY.md](NIGHTLY.md).
+
 ## Platform notes
 
 - **Steam Deck / PC:** Linux export now. Windows and macOS presets can be added whenever they're needed.

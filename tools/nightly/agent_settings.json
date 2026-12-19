@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "Bash",
+      "WebSearch",
+      "WebFetch(domain:docs.godotengine.org)",
+      "WebFetch(domain:github.com)"
+    ],
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(git remote:*)",
+      "Bash(git config:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(gh:*)",
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "Bash(sudo:*)",
+      "Bash(ssh:*)",
+      "Bash(launchctl:*)",
+      "Bash(security:*)",
+      "Edit(tools/nightly/**)",
+      "Write(tools/nightly/**)",
+      "Edit(.github/**)",
+      "Write(.github/**)",
+      "Read(~/LodgeNightly/config.env)",
+      "Read(~/.ssh/**)",
+      "Read(~/.config/gh/**)"
+    ]
+  },
+  "includeCoAuthoredBy": true
+}
