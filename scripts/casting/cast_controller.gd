@@ -64,7 +64,7 @@ var _line_phase := -1.0
 func _ready() -> void:
 	add_to_group(&"cast")
 	_fly_view = FlyView.add_to(self)
-	_hud = HudLayer.add_to(self, _draw_feedback)
+	_hud = HudLayer.add_to(self, _draw_hud)
 	_stream = get_parent() as Node2D
 	_fishing = _stream.get_node_or_null(^"Fishing")
 	model = CastModel.new(tuning, 0, rules)
@@ -259,7 +259,6 @@ func _draw() -> void:
 	_draw_rings()
 	if model.is_busy():
 		_draw_target(tip)
-		_draw_meter()
 
 
 ## Where the end of the forward line is at a given unroll fraction.
@@ -352,9 +351,9 @@ func _draw_target(tip: Vector2) -> void:
 ## Vertical timing meter beside the angler. It fills during each stroke; switch
 ## bumpers while the fill is in the green band.
 func _draw_meter() -> void:
-	var origin: Vector2 = (_stream.angler_pos + Vector2(-12, -26)).floor()
+	var origin: Vector2 = (_stream.angler_pos - _stream.screen_origin() + Vector2(-12, -26)).floor()
 	var rect := Rect2(origin, METER_SIZE)
-	draw_rect(rect.grow(1), COL_METER_BG)
+	_hud.draw_rect(rect.grow(1), COL_METER_BG)
 	var stroke := model.state == CastModel.State.BACK or model.state == CastModel.State.FORWARD
 	var ideal := model.phase_ideal if model.phase_ideal > 0.0 else model.ideal_stroke_time()
 	_meter_band(rect, 1.0, model.ok_window() / ideal, COL_METER_OK)
@@ -364,9 +363,9 @@ func _draw_meter() -> void:
 		var h := roundf(METER_SIZE.y * p)
 		var in_zone := absf(model.stroke_progress() - 1.0) * ideal <= model.perfect_window()
 		var col := COL_METER_PERFECT if in_zone else COL_METER_FILL
-		draw_rect(Rect2(rect.position + Vector2(1, METER_SIZE.y - h), Vector2(METER_SIZE.x - 2, h)), col)
+		_hud.draw_rect(Rect2(rect.position + Vector2(1, METER_SIZE.y - h), Vector2(METER_SIZE.x - 2, h)), col)
 	var label := "L" if model.state in [CastModel.State.BACK, CastModel.State.GAP] else "R"
-	draw_string(ThemeDB.fallback_font, origin + Vector2(-1, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_TEXT)
+	_hud.draw_string(ThemeDB.fallback_font, origin + Vector2(-1, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_TEXT)
 
 
 func _meter_band(rect: Rect2, center: float, half_width: float, color: Color) -> void:
@@ -374,7 +373,7 @@ func _meter_band(rect: Rect2, center: float, half_width: float, color: Color) ->
 	var bottom := clampf((center - half_width) / METER_SPAN, 0.0, 1.0)
 	var y0 := rect.position.y + METER_SIZE.y * (1.0 - top)
 	var y1 := rect.position.y + METER_SIZE.y * (1.0 - bottom)
-	draw_rect(Rect2(rect.position.x, roundf(y0), METER_SIZE.x, maxf(1.0, roundf(y1 - y0))), color)
+	_hud.draw_rect(Rect2(rect.position.x, roundf(y0), METER_SIZE.x, maxf(1.0, roundf(y1 - y0))), color)
 
 
 func _draw_rings() -> void:
@@ -391,5 +390,8 @@ func _draw_rings() -> void:
 	_rings = alive
 
 
-func _draw_feedback() -> void:
+## Above the weather, so the meter and the words read at night.
+func _draw_hud() -> void:
+	if model.is_busy():
+		_draw_meter()
 	HudLayer.draw_message(_hud, _stream.VIEW, _feedback, _feedback_quality, _time - _feedback_at)

@@ -200,7 +200,7 @@ func _draw_target() -> void:
 func _draw_header() -> void:
 	var font := ThemeDB.fallback_font
 	var w: float = _stream.VIEW.x
-	_hud.draw_rect(Rect2(0, 0, w, 32), COL_PANEL)
+	_hud.draw_rect(Rect2(0, 0, w, 44), COL_PANEL)
 	var rules := current_rules()
 	_hud.draw_string(font, Vector2(4, 9), "PRACTICE  %s" % rules.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_GOOD)
 	var keys := "Tab/R3 rules  Sq/M look  T/L3 exit"
@@ -225,7 +225,7 @@ func _draw_stroke_log() -> void:
 			"seconds": model.stroke_progress() * model.phase_ideal, "ideal": model.phase_ideal, "quality": -1.0})
 	if rows.size() > LOG_ROWS:
 		rows = rows.slice(rows.size() - LOG_ROWS)
-	var origin := Vector2(_stream.VIEW.x - 104, 36)
+	var origin := Vector2(_stream.VIEW.x - 104, 48)
 	var height := 12 + rows.size() * 7
 	_hud.draw_rect(Rect2(origin - Vector2(2, 2), Vector2(102, height)), COL_PANEL)
 	_hud.draw_string(font, origin + Vector2(0, 7), "strokes  falses %d  line %.1f m" % [model.false_casts, model.line_out],
@@ -245,7 +245,7 @@ func _draw_stroke_log() -> void:
 
 func _draw_results() -> void:
 	var font := ThemeDB.fallback_font
-	var origin := Vector2(4, 36)
+	var origin := Vector2(4, 48)
 	var summary := PackedStringArray()
 	for t in TARGETS:
 		summary.append("%s %d/%d" % [t, tally[t][0], tally[t][1]])
