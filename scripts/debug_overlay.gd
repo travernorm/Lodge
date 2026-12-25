@@ -51,7 +51,10 @@ signal view_changed(view: int)
 var view := View.HIDDEN
 
 var _time := 0.0
-var _resting: RestingLies  # scored once for the read-the-water view
+## Resting lies for the read-the-water view and the water types view's maps, per
+## field on screen (RiverField -> RestingLies / WaterTypes), scored as each shows.
+var _resting := {}
+var _types := {}
 var _history: Array[Vector3] = []  # x = time, y = R held, z = L held
 var _r_down_at := -1.0
 var _l_down_at := -1.0
@@ -59,10 +62,6 @@ var _overlap_start := -1.0
 var _last_r_ms := 0
 var _last_l_ms := 0
 var _last_overlap_ms := 0
-## The water types view's map, sorted the first time the view opens, and the
-## field it was sorted from.
-var _types: WaterTypes
-var _types_of: RiverField
 
 
 func _ready() -> void:
@@ -187,37 +186,30 @@ func _draw_water() -> void:
 	# cells on screen are drawn.
 	var river: RiverField = stream.river
 	var origin: Vector2 = stream.screen_origin() if stream.has_method(&"screen_origin") else Vector2.ZERO
-	var view_m := Rect2(WorldScale.vec_to_m(origin), WorldScale.vec_to_m(size))
-	var cell_px := WorldScale.to_px(RiverField.CELL)
-	var i0 := maxi(0, floori((view_m.position.x - river.left) / RiverField.CELL))
-	var i1 := mini(river.cols - 1, ceili((view_m.end.x - river.left) / RiverField.CELL))
-	var j0 := maxi(0, floori((view_m.position.y - river.top) / RiverField.CELL))
-	var j1 := mini(river.rows - 1, ceili((view_m.end.y - river.top) / RiverField.CELL))
+	var cell := Vector2.ONE * WorldScale.to_px(RiverField.CELL)
 	draw_set_transform(-origin)
 
-	# Trout lies: green, brighter where a fish would hold.
-	for j in range(j0, j1 + 1):
-		for i in range(i0, i1 + 1):
-			var score := river.lie[j * river.cols + i]
-			if score > 0.15:
-				var c := WorldScale.vec_to_px(river.cell_pos(i, j))
-				draw_rect(Rect2(c - Vector2.ONE * cell_px * 0.5, Vector2.ONE * cell_px), Color(COL_LIE, 0.2 + 0.6 * score))
-
-	# Resting lies (REQ-0011): blue, deep slow water with cover.
-	if _resting == null or _resting.field != river:
-		_resting = RestingLies.new(river)
-	for j in range(j0, j1 + 1):
-		for i in range(i0, i1 + 1):
-			var rest := _resting.rest[j * river.cols + i]
-			if rest > 0.15 and rest > river.lie[j * river.cols + i]:
-				var c := WorldScale.vec_to_px(river.cell_pos(i, j))
-				draw_rect(Rect2(c - Vector2.ONE * cell_px * 0.5, Vector2.ONE * cell_px), Color(COL_REST, 0.2 + 0.6 * rest))
-
-	# Seams: orange dots where the speed changes sharply.
-	for j in range(j0 - j0 % 2, j1 + 1, 2):
-		for i in range(i0 - i0 % 2, i1 + 1, 2):
-			if river.seam[j * river.cols + i] > 0.55:
-				draw_rect(Rect2(WorldScale.vec_to_px(river.cell_pos(i, j)), Vector2.ONE), COL_SEAM)
+	var fields := _fields_on_screen(river, origin)
+	_forget(_resting, fields)
+	for part in fields:
+		var field: RiverField = part[0]
+		var r := _cells(field, part[1])
+		if not _resting.has(field):
+			_resting[field] = RestingLies.new(field)
+		var rest: PackedFloat32Array = _resting[field].rest
+		for j in range(r.position.y, r.end.y):
+			for i in range(r.position.x, r.end.x):
+				var idx := j * field.cols + i
+				var c := WorldScale.vec_to_px(field.cell_pos(i, j))
+				# Feeding lies: green, brighter where a fish would hold.
+				if field.lie[idx] > 0.15:
+					draw_rect(Rect2(c - cell * 0.5, cell), Color(COL_LIE, 0.2 + 0.6 * field.lie[idx]))
+				# Resting lies (REQ-0011): blue, deep slow water with cover.
+				if rest[idx] > 0.15 and rest[idx] > field.lie[idx]:
+					draw_rect(Rect2(c - cell * 0.5, cell), Color(COL_REST, 0.2 + 0.6 * rest[idx]))
+				# Seams: orange dots where the speed changes sharply.
+				if i % 2 == 0 and j % 2 == 0 and field.seam[idx] > 0.55:
+					draw_rect(Rect2(c, Vector2.ONE), COL_SEAM)
 
 	# Thalweg: dotted line along the deepest, fastest water.
 	for k in river.thalweg.size():
@@ -259,7 +251,7 @@ func _draw_water() -> void:
 		var fly: Vector2 = fishing.drift.fly
 		fly_line = "fly lane %.1f m/s  seam %.1f  lie %.1f  rest %.1f" % [
 			river.flow_at(fly).length(), river.seam_at(fly), river.lie_at(fly),
-			_resting.rest_at(fly) if _resting != null else 0.0]
+			_rest_at(fields, fly)]
 	var panel := Rect2(4, 4, 208, 22 if fly_line.is_empty() else 31)
 	draw_rect(panel, COL_PANEL)
 	draw_string(font, Vector2(8, 12), "READ THE WATER", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, COL_TEXT)
@@ -278,25 +270,24 @@ func _draw_types() -> void:
 	if stream == null:
 		return
 	var river: RiverField = stream.river
-	if _types_of != river:
-		_types = WaterTypes.classify(river, WaterTypeRules.shared())
-		_types_of = river
 	var origin: Vector2 = stream.screen_origin() if stream.has_method(&"screen_origin") else Vector2.ZERO
-	var view_m := Rect2(WorldScale.vec_to_m(origin), WorldScale.vec_to_m(size))
 	# Every other cell is plenty to read the water and keeps the view cheap.
 	var step := 2
 	var block := Vector2.ONE * WorldScale.to_px(RiverField.CELL * step)
-	var i0 := maxi(0, floori((view_m.position.x - river.left) / RiverField.CELL))
-	var i1 := mini(river.cols - 1, ceili((view_m.end.x - river.left) / RiverField.CELL))
-	var j0 := maxi(0, floori((view_m.position.y - river.top) / RiverField.CELL))
-	var j1 := mini(river.rows - 1, ceili((view_m.end.y - river.top) / RiverField.CELL))
 	draw_set_transform(-origin)
-	for j in range(j0 - j0 % step, j1 + 1, step):
-		for i in range(i0 - i0 % step, i1 + 1, step):
-			var t := _types.cells[j * river.cols + i]
-			if t != 255:
-				var c := WorldScale.vec_to_px(river.cell_pos(i, j))
-				draw_rect(Rect2(c - block * 0.5, block), Color(COL_TYPES[t], 0.55))
+	var fields := _fields_on_screen(river, origin)
+	_forget(_types, fields)
+	for part in fields:
+		var field: RiverField = part[0]
+		var r := _cells(field, part[1])
+		if not _types.has(field):
+			_types[field] = WaterTypes.classify(field, WaterTypeRules.shared())
+		var types: WaterTypes = _types[field]
+		for j in range(r.position.y - r.position.y % step, r.end.y, step):
+			for i in range(r.position.x - r.position.x % step, r.end.x, step):
+				var t := types.cells[j * field.cols + i]
+				if t != 255:
+					draw_rect(Rect2(WorldScale.vec_to_px(field.cell_pos(i, j)) - block * 0.5, block), Color(COL_TYPES[t], 0.55))
 	var font := ThemeDB.fallback_font
 	var fishing := get_tree().get_first_node_in_group(&"fishing")
 	if fishing != null:
@@ -304,7 +295,10 @@ func _draw_types() -> void:
 			if f.state != Fish.State.CAUGHT:
 				var at := WorldScale.vec_to_px(f.lie)
 				draw_arc(at, 3.5, 0.0, TAU, 12, COL_FAST, 1.0)
-				draw_string(font, at + Vector2(5, 3), WaterTypeRules.label(_types.type_at(f.lie)),
+				var part := _part_at(fields, f.lie)
+				if part.is_empty():
+					continue  # off screen
+				draw_string(font, at + Vector2(5, 3), WaterTypeRules.label(_types[part[0]].type_at(f.lie)),
 					HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, COL_FAST)
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(4, 4, 250, 22), COL_PANEL)
@@ -315,3 +309,47 @@ func _draw_types() -> void:
 		var name := WaterTypeRules.LABELS[t]
 		draw_string(font, Vector2(x, 21), name, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, COL_TYPES[t].lightened(0.2))
 		x += font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 6.0
+
+
+## The river fields on screen, each with the part of the world (m) it speaks
+## for: the whole river, or a section's built chunks (REQ-0014), whose layers
+## live in each chunk's own field.
+func _fields_on_screen(river: RiverField, origin: Vector2) -> Array:
+	var seen := Rect2(WorldScale.vec_to_m(origin), WorldScale.vec_to_m(size))
+	if not river is SectionField:
+		return [[river, seen]]
+	var section := river as SectionField
+	var out := []
+	for key: Vector2i in section.built_keys():
+		var part := section.chunk_rect(key).intersection(seen)
+		if part.has_area():
+			out.append([section.chunk(key), part])
+	return out
+
+
+## The cells of `field` covering `area` (m): first cell and how many.
+func _cells(field: RiverField, area: Rect2) -> Rect2i:
+	var at := Vector2(field.left, field.top)
+	var from := Vector2i(((area.position - at) / RiverField.CELL).floor()).clamp(Vector2i.ZERO, Vector2i(field.cols, field.rows))
+	var to := Vector2i(((area.end - at) / RiverField.CELL).ceil()).clamp(Vector2i.ZERO, Vector2i(field.cols, field.rows))
+	return Rect2i(from, to - from)
+
+
+## The [field, area] in `fields` holding p (m), or an empty array.
+func _part_at(fields: Array, p: Vector2) -> Array:
+	for part in fields:
+		if (part[1] as Rect2).has_point(p):
+			return part
+	return []
+
+
+func _rest_at(fields: Array, p: Vector2) -> float:
+	var part := _part_at(fields, p)
+	return _resting[part[0]].rest_at(p) if not part.is_empty() else 0.0
+
+
+## Drops cached maps for fields that have left the screen.
+func _forget(cache: Dictionary, fields: Array) -> void:
+	for field in cache.keys():
+		if not fields.any(func(part: Array) -> bool: return part[0] == field):
+			cache.erase(field)
