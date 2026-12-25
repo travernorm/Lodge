@@ -69,7 +69,7 @@ A fish longer than the rod's rating pulls the line tighter, so it snaps the tipp
 
 ## How to fish
 
-For now the stream holds **one Redband Rainbow**, holding in a good lie at the head of the pool (usually the slack pocket behind the boulder), and Dad's fly box holds **four flies**: a Parachute Adams (mayflies), an Elk Hair Caddis, a Royal Wulff (an attractor) and a Pale Morning Dun. The fly box in the bottom left shows a picture of the tied-on fly, and on the water the fly faces you, its head up the line. Press **Y** (or **F**) while reeled in to tie on the next one. Watch for the rings where it rises on its own to find it.
+The game starts in the **Upper Fall**, below the waterfall and the footbridge, and you can fish it from both banks. Trout (redband, cutthroat and brook) hold in the good lies along it: slack pockets behind boulders, eddies and seams. Dad's fly box holds **four flies**: a Parachute Adams (mayflies), an Elk Hair Caddis, a Royal Wulff (an attractor) and a Pale Morning Dun. The fly box in the bottom left shows a picture of the tied-on fly, and on the water the fly faces you, its head up the line. Press **Y** (or **F**) while reeled in to tie on the next one. Watch for the rings where it rises on its own to find it.
 
 1. **Drift the fly past the fish.** A trout judges the fly as it drifts within about 1 m of it, once per pass. The odds show at the top of the screen, for example `(Lane 20 + Delicate 20 + No drag 20) × PMD 1 = 60%`:
    - **Lane (20%):** the fly came through the fish's window at all.
@@ -149,6 +149,8 @@ tools/import_content.gd     Checks the sheets and writes them into data/ (see TO
 scripts/debug_overlay.gd    Bumper timeline, stick readouts, rumble test
 tools/setup_input_map.gd    Source of truth for the input map (regenerates project.godot)
 tools/capture_screenshot.gd Plays a scripted catch and saves screenshots
+tools/demo_upper_fall.gd    Plays a catch from the far bank of the Upper Fall, for the nightly video
+tools/soak.gd               Plays by itself with random input and reports anything that breaks
 tools/capture_weather.gd    Saves a screenshot of a chosen weather, time of day and lightning
 tools/make_weather_sprites.py Writes the rain, snow and splash sheets in assets/weather/
 tests/smoke_test.gd         Headless check: a scripted cast, drift, hook set and fight end in a catch
