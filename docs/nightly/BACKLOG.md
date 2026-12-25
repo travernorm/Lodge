@@ -29,4 +29,4 @@ Traver owns this file. The nightly loop (docs/NIGHTLY.md) builds only what's und
 
 <!-- The nightly moves finished items here with the date and PR. -->
 
-- 2026-12-25, small fixes: fights from the far bank, text readable at night and in storms, the whole catch card, debug views in the Upper Fall, no bites when practice is switched on mid-drift, casting rules kept between sections.
+- 2026-12-25, small fixes: fights from the far bank, text and the casting meter readable at night and in storms, the whole catch card, the look name visible in practice, debug views in the Upper Fall, no bites when practice is switched on mid-drift, casting rules kept between sections.
