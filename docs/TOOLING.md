@@ -240,6 +240,8 @@ Open the debug overlay with View (Create on a PS5 pad). Use it to check that the
   On a Mac it finds Godot in `/Applications`. Otherwise set `GODOT=/path/to/godot`. Any new `tests/*_test.gd` file is picked up automatically. See [DEVELOPMENT_PROCESS.md](DEVELOPMENT_PROCESS.md) for when to add tests and how changes are checked across systems.
 
 - GitHub Actions runs all of them on every pull request (`.github/workflows/godot-check.yml`).
+- `JOBS=4 tools/run_tests.sh` runs the same tests four at a time.
+- `tools/soak.gd` plays by itself with random input and checks things that must always hold (fish in the water, nothing jumps, no fight without a fish): `godot --headless --fixed-fps 60 --path . --script res://tools/soak.gd -- <seed> <game minutes>`.
 - `tools/capture_screenshot.gd` plays a scripted cast and saves screenshots. It needs a display; on a headless Linux machine, wrap it in `xvfb-run`.
 
 ## Web build
