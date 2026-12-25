@@ -39,6 +39,7 @@ signal conditions_changed(conditions: Conditions)
 const SET_ANIM_TIME := 0.3  # rod snaps up and back, then settles
 const REEL_DELAY := 0.15  # pause after a missed set before the line comes in
 const REEL_SPEED := 18.75  # m/s the fly comes back on a reel-in
+const FISH_SPEED := 10.0  # m/s a hooked fish can be seen to move at most
 const REEL_DONE := 0.375  # m from the rod tip where the reel-in finishes
 
 var phase := Phase.NONE
@@ -385,9 +386,9 @@ func _on_fish_event(f: Fish, event: StringName) -> void:
 func _start_fight(f: Fish) -> void:
 	phase = Phase.FIGHT
 	hooked = f
-	var tip := _tip_m()
+	var line := drift.fly - WorldScale.vec_to_m(_stream.rest_hand_position())
 	var rod_load := FightModel.load_for(tackle.rod(), f.length_in)
-	fight = FightModel.new(f.species, tip.distance_to(drift.fly), (drift.fly - tip).angle() - _facing(), _rng, rod_load)
+	fight = FightModel.new(f.species, maxf(line.length() - _rod_m(), 0.0), line.angle() - _facing(), _rng, rod_load)
 	if rod_load > 1.0:
 		_cast.show_message("Fish on! A lot of fish for a %d-weight. Go easy." % tackle.rod().weight, 0.3)
 	else:
@@ -397,8 +398,8 @@ func _start_fight(f: Fish) -> void:
 
 func _update_fight(delta: float, stick: Vector2) -> void:
 	var was_running := fight.running
-	var result := fight.update(delta, stick)
-	hooked.pos = _fish_position()
+	var result := fight.update(delta, stick, func(angle: float, out: float) -> bool: return _river.is_water(_fish_at(angle, out)))
+	hooked.pos = hooked.pos.move_toward(_fish_position(), FISH_SPEED * delta)
 	_cast.fly_pos = WorldScale.vec_to_px(hooked.pos)
 	if fight.running and not was_running:
 		_cast.show_message("It's running! Ease off.", 0.5)
@@ -420,8 +421,18 @@ func _update_fight(delta: float, stick: Vector2) -> void:
 
 ## Where the hooked fish is (m), kept on screen and in the water.
 func _fish_position() -> Vector2:
-	var p: Vector2 = _stream.rod_tip() + Vector2.from_angle(fight.angle + _facing()) * WorldScale.to_px(fight.distance)
+	var p := WorldScale.vec_to_px(_fish_at(fight.angle, fight.distance))
 	return WorldScale.vec_to_m(_stream.keep_in_water(p, WorldScale.vec_to_px(hooked.pos)))
+
+
+## A place in the fight (FightModel's angle and distance) in the world (m). It hangs
+## off his hand, not the rod tip, so snapping the rod up doesn't fling the fish.
+func _fish_at(angle: float, out: float) -> Vector2:
+	return WorldScale.vec_to_m(_stream.rest_hand_position()) + Vector2.from_angle(angle + _facing()) * (out + _rod_m())
+
+
+func _rod_m() -> float:
+	return WorldScale.to_m(_stream.ROD_LENGTH)
 
 
 ## The rod tip in metres.

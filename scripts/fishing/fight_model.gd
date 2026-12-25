@@ -35,8 +35,9 @@ const OVERLOAD := 2.0
 var species: FishSpecies
 var tension := 0.0
 var stamina := 1.0
+## Line out past the rod (m), with the rod pointed at the fish.
 var distance := 0.0
-## Direction from the rod tip to the fish, in radians (-PI/2 is straight across).
+## Direction from the angler's hand to the fish, in radians (-PI/2 is straight across).
 var angle := -PI / 2.0
 var running := true
 ## -1 running to the angler's left, 1 to their right.
@@ -81,7 +82,11 @@ func heading() -> float:
 	return angle + run_dir * PI / 2.0
 
 
-func update(dt: float, stick: Vector2) -> Result:
+## `can_swim`, when given, takes an angle and a distance and says whether that
+## is water: a run stops at the bank or a boulder instead of going through it.
+func update(dt: float, stick: Vector2, can_swim := Callable()) -> Result:
+	var was_angle := angle
+	var was_distance := distance
 	_phase_timer -= dt
 	if _phase_timer <= 0.0:
 		running = not running
@@ -104,6 +109,10 @@ func update(dt: float, stick: Vector2) -> Result:
 		# A fish hooked past the end of the swing isn't snapped back to it: it
 		# just can't run any further that way.
 		angle = clampf(angle + run_dir * e * 0.6 * dt, minf(angle, RUN_LEFT), maxf(angle, RUN_RIGHT))
+	if can_swim.is_valid() and not can_swim.call(angle, distance):
+		angle = was_angle
+		if distance > was_distance and can_swim.call(angle, was_distance) and not can_swim.call(angle, distance):
+			distance = was_distance
 
 	_over = _over + dt if tension >= 0.999 else 0.0
 	if _over >= SNAP_HOLD or distance > MAX_DISTANCE:

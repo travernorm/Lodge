@@ -297,7 +297,7 @@ Autoloads: Controls, Clock, SaveGame
 | Casting rule chassis; bite rules as a resource | **Fits** |
 | `Controls` the only autoload; controller and keyboard parity | **Fits** (R7 checked) |
 | Metres in models and data | **Fits** (R11 checked) |
-| `fishing_controller.gd` (527 lines) does too much | **Drifts** (R9, step A; step A2 done in REQ-0014) |
+| `fishing_controller.gd` (538 lines) does too much | **Drifts** (R9, step A; step A2 done in REQ-0014) |
 | Cast, Fishing and Practice reach into each other; no single phase owner | **Drifts** (R2, R3, step B) |
 | `fly_pos` written by two nodes; world positions still in pixels in controllers | **Drifts** (R2, R11, step B) |
 | Presentation strings, fish event `StringName`s | **Drifts** (R6, step C) |
@@ -328,7 +328,7 @@ The rules marked "Review" (R2, R6, R12) are checked by the PR template's Archite
 | R3 | `scripts/casting/cast_controller.gd` | 2 reaches | Step B |
 | R3 | `scripts/casting/cast_practice.gd` | 3 reaches | Step B |
 | R8 | `scripts/casting/cast_model.gd` (`randomize`) | 1 | Step G |
-| R9 | `scripts/fishing/fishing_controller.gd` | 530 lines | Step A |
+| R9 | `scripts/fishing/fishing_controller.gd` | 540 lines | Step A |
 
 By design, not debt: `scripts/world_scale.gd` converts to pixels (it is the conversion).
 

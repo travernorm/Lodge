@@ -32,6 +32,15 @@ func _test_model() -> void:
 			f.update(1.0 / 60.0, Vector2(0, -0.3))
 			biggest = maxf(biggest, absf(f.angle - before))
 		_check(biggest < 0.05, "model: hooked at %.2f rad, the fish never jumps round (%.3f rad in a frame)" % [start, biggest])
+	# Water 8 m out and no further: a run stops at the bank and comes back.
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 5
+	var held := FightModel.new(redband, 6.0, -PI / 2.0, rng2)
+	var furthest := 0.0
+	for i in 240:
+		held.update(1.0 / 60.0, Vector2.ZERO if i < 60 else Vector2(0, -0.5), func(_a: float, out: float) -> bool: return out <= 8.0)
+		furthest = maxf(furthest, held.distance)
+	_check(furthest <= 8.0 and furthest > 7.0, "model: a run stops at the far bank (%.2f m)" % furthest)
 	var with_run := _stamina_after(redband, 0.6)
 	var against := _stamina_after(redband, -0.6)
 	_check(against < with_run, "model: side pressure against the run tires it more (%.3f < %.3f)" % [against, with_run])
@@ -88,7 +97,7 @@ func _fish_from(side: float) -> void:
 	trout.state = Fish.State.HOOKED
 	_fishing.fish.append(trout)
 	var caught: int = _fishing.catches.size()
-	var line: Vector2 = _fishing.drift.fly - WorldScale.vec_to_m(_stream.rod_tip())
+	var line: Vector2 = _fishing.drift.fly - WorldScale.vec_to_m(_stream.rest_hand_position())
 	_fishing._start_fight(trout)
 	var seen: float = _fishing.fight.angle + _stream.facing_angle()
 	_check(absf(angle_difference(seen, line.angle())) < 0.01, "%s: the fight starts where the fish was hooked, as the angler sees it" % bank)
