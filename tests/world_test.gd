@@ -25,6 +25,11 @@ func _test_walk_through() -> void:
 	var fishing: Node = upper.fishing()
 	var day: int = fishing.day_seed
 	fishing.catches.append({"species": load("res://data/fish/redband.tres"), "length_in": 12.0, "fly": null})
+	# He picks another rule set in practice and steps the cast look.
+	upper.get_node(^"Practice").select_rules(2)
+	upper.get_node(^"Cast").next_look_style()
+	var rules: CastRules = upper.get_node(^"Cast").model.rules
+	var look_name: String = upper.get_node(^"Cast").trial.display_name()
 	var down: SectionLink = map.links_from(map.start)[0]
 	# Close to the end first, as if he'd walked there, so the chunks around
 	# him stream in; then the last steps into the exit.
@@ -42,6 +47,8 @@ func _test_walk_through() -> void:
 	_check(lower.angler_pos.distance_to(WorldScale.vec_to_px(down.arrive_at)) < 1.0, "he arrives at the link's arrival point")
 	_check(lower.fishing().day_seed == day, "the same day carries on")
 	_check(lower.fishing().catches.size() == 1, "the catches come along")
+	_check(lower.get_node(^"Cast").model.rules == rules, "the casting rule set he picked comes along")
+	_check(lower.get_node(^"Cast").trial.display_name() == look_name, "and the cast look")
 	_check(not is_instance_valid(upper) or not upper.is_inside_tree(), "the section left behind is gone")
 	var up: SectionLink = map.links_from(down.to)[0]
 	lower.angler_pos = WorldScale.vec_to_px(up.exit.get_center())

@@ -3,8 +3,8 @@ extends Node2D
 ## The fishing HUD's drawing (architecture step A): the catch count, the fight
 ## meter, the last roll's odds and the catch card. A view helper: each function
 ## draws onto the canvas item it is given, in screen pixels, from values the
-## fishing controller hands it, so the controller keeps one _draw() and the
-## HUD stays on top of the line and the fish. Never instanced.
+## fishing controller hands it, so the controller keeps one _draw_hud() and the
+## HUD is one page on its HudLayer, above the weather. Never instanced.
 
 const CARD_SECONDS := 3.5
 const ODDS_SECONDS := 3.0  # how long the last roll's odds stay on screen
@@ -75,11 +75,13 @@ static func draw_card(ci: CanvasItem, view: Vector2, lines: PackedStringArray, a
 	if age > CARD_SECONDS or lines.is_empty():
 		return
 	var font := ThemeDB.fallback_font
-	var rect := Rect2(40, 66, view.x - 80, 52)
+	var text_w := view.x - 92
+	var words := font.get_multiline_string_size(lines[2], HORIZONTAL_ALIGNMENT_LEFT, text_w, 8)
+	var rect := Rect2(40, 66, view.x - 80, 30 + words.y)  # as tall as the description needs
 	var alpha := clampf((CARD_SECONDS - age) / 0.4, 0.0, 1.0)
 	ci.draw_rect(rect, Color(0.08, 0.1, 0.09, 0.85 * alpha))
 	ci.draw_rect(rect, Color(COL_TEXT, 0.6 * alpha), false, 1.0)
 	ci.draw_string(font, rect.position + Vector2(6, 12), lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(COL_TITLE, alpha))
 	ci.draw_string(font, rect.position + Vector2(6, 22), lines[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(COL_TEXT, alpha))
 	ci.draw_multiline_string(font, rect.position + Vector2(6, 33), lines[2], HORIZONTAL_ALIGNMENT_LEFT,
-		rect.size.x - 12, 8, 2, Color(COL_DIM, COL_DIM.a * alpha))
+		text_w, 8, -1, Color(COL_DIM, COL_DIM.a * alpha))

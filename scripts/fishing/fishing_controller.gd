@@ -40,9 +40,6 @@ const SET_ANIM_TIME := 0.3  # rod snaps up and back, then settles
 const REEL_DELAY := 0.15  # pause after a missed set before the line comes in
 const REEL_SPEED := 18.75  # m/s the fly comes back on a reel-in
 const REEL_DONE := 0.375  # m from the rod tip where the reel-in finishes
-const RING_SECONDS := 0.9
-
-const COL_RING := Color(1, 1, 1, 0.85)
 
 var phase := Phase.NONE
 ## Off in casting practice: landings don't start a drift and fish don't bite.
@@ -81,13 +78,15 @@ var _odds_text := ""
 var _odds_at := -100.0
 var _fly_view: FlyView  # the fly on the water
 var _box_view: FlyBoxView
+var _hud: Node2D  # the HUD's page, above the weather
 
 
 func _ready() -> void:
 	add_to_group(&"fishing")
 	_fly_view = FlyView.add_to(self)
 	_box_view = FlyBoxView.new()
-	add_child(_box_view)
+	_hud = HudLayer.add_to(self, _draw_hud)
+	_hud.add_child(_box_view)
 	_stream = get_parent() as Node2D
 	_cast = _stream.get_node(^"Cast")
 	_cast.model.landed.connect(_on_landed)
@@ -202,6 +201,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	var stick := Controls.rod_vector()
 	_gestures.update(_time, stick)
+	stick = stick.rotated(-_facing())  # the fight's: as the angler sees it, facing the water
 
 	if Input.is_action_just_pressed(Controls.CHANGE_FLY):
 		_change_tackle(false)
@@ -220,12 +220,13 @@ func _process(delta: float) -> void:
 				stick = Vector2(0, -1)
 			_update_fight(delta, stick)
 
-	var on_water := phase == Phase.DRIFT and not _fly_taken
+	var on_water := phase == Phase.DRIFT and not _fly_taken and enabled
 	for f in fish:
 		if f == hooked:
 			continue
 		_on_fish_event(f, f.update(delta, drift.fly, on_water))
 	queue_redraw()
+	_hud.queue_redraw()
 
 
 ## Y cycles flies and L2 rods (Tackle), only while the line is reeled in.
@@ -258,7 +259,7 @@ func _on_landed(_presentation: String, _quality: float) -> void:
 
 ## Each fish the fly drifts past rolls once per pass.
 func _watch_passes(delta: float) -> void:
-	if _fly_taken:
+	if _fly_taken or not enabled:  # practice switched on mid-drift
 		return
 	for f in fish:
 		if f == hooked or not f.watch_pass(drift.fly, drift.slip, take_rules.window(), delta):
@@ -356,8 +357,12 @@ func hook_set_pose() -> Vector2:
 	if t < 0.0 or t > 1.0:
 		return Vector2.ZERO
 	var k := t / 0.3 if t < 0.3 else lerpf(1.0, 0.45, (t - 0.3) / 0.7)
-	var turn: float = _cast.model.facing_angle
-	return Vector2(0.0, -1.0).slerp(Vector2(0.95, -0.3).normalized(), clampf(k, 0.0, 1.0)).rotated(turn)
+	return Vector2(0.0, -1.0).slerp(Vector2(0.95, -0.3).normalized(), clampf(k, 0.0, 1.0)).rotated(_facing())
+
+
+## Which way the angler faces, from straight up the screen (fixed while line is out).
+func _facing() -> float:
+	return _cast.model.facing_angle
 
 
 func _on_fish_event(f: Fish, event: StringName) -> void:
@@ -382,7 +387,7 @@ func _start_fight(f: Fish) -> void:
 	hooked = f
 	var tip := _tip_m()
 	var rod_load := FightModel.load_for(tackle.rod(), f.length_in)
-	fight = FightModel.new(f.species, tip.distance_to(drift.fly), (drift.fly - tip).angle(), _rng, rod_load)
+	fight = FightModel.new(f.species, tip.distance_to(drift.fly), (drift.fly - tip).angle() - _facing(), _rng, rod_load)
 	if rod_load > 1.0:
 		_cast.show_message("Fish on! A lot of fish for a %d-weight. Go easy." % tackle.rod().weight, 0.3)
 	else:
@@ -415,7 +420,7 @@ func _update_fight(delta: float, stick: Vector2) -> void:
 
 ## Where the hooked fish is (m), kept on screen and in the water.
 func _fish_position() -> Vector2:
-	var p: Vector2 = _stream.rod_tip() + Vector2.from_angle(fight.angle) * WorldScale.to_px(fight.distance)
+	var p: Vector2 = _stream.rod_tip() + Vector2.from_angle(fight.angle + _facing()) * WorldScale.to_px(fight.distance)
 	return WorldScale.vec_to_m(_stream.keep_in_water(p, WorldScale.vec_to_px(hooked.pos)))
 
 
@@ -457,7 +462,7 @@ func _end_fight(message: String, quality: float, landed := false) -> void:
 # --- Drawing ---------------------------------------------------------------
 
 func _burst(at: Vector2, size: float) -> void:
-	_rings.append(Vector3(at.x, at.y, _time - (1.0 - size / 14.0) * RING_SECONDS * 0.5))
+	_rings.append(Vector3(at.x, at.y, _time - (1.0 - size / 14.0) * FishView.RING_SECONDS * 0.5))
 
 
 func _draw() -> void:
@@ -479,17 +484,18 @@ func _draw() -> void:
 			if _cast.model.state == CastModel.State.LANDED:
 				LineView.curve(self, tip, (tip + _cast.fly_pos) * 0.5, _cast.fly_pos)
 				_draw_fly(_cast.fly_pos)
-	_draw_rings()
-	draw_set_transform(_stream.screen_origin())  # HUD: fixed on screen
+	_rings = FishView.rings(self, _rings, _time)
+
+
+func _draw_hud() -> void:
 	var view: Vector2 = _stream.VIEW
-	_box_view.show_box(tackle, _stream.screen_origin(), view)  # fly box, bottom left
-	FishingHud.draw_log(self, view, catches.size(), species_caught(), fish)
+	_box_view.show_box(tackle, view)  # fly box, bottom left
+	FishingHud.draw_log(_hud, view, catches.size(), species_caught(), fish)
 	if phase == Phase.FIGHT:
-		FishingHud.draw_fight_meter(self, view, fight)
+		FishingHud.draw_fight_meter(_hud, view, fight)
 	else:
-		FishingHud.draw_odds(self, view, _odds_text, _time - _odds_at)
-	FishingHud.draw_card(self, view, _card_lines, _time - _card_at)
-	draw_set_transform(Vector2.ZERO)
+		FishingHud.draw_odds(_hud, view, _odds_text, _time - _odds_at)
+	FishingHud.draw_card(_hud, view, _card_lines, _time - _card_at)
 
 
 ## Fish under the surface are hidden: the only sign of one is its rise rings,
@@ -498,24 +504,7 @@ func _draw() -> void:
 func _draw_fish(f: Fish) -> void:
 	if f.state != Fish.State.TAKEN:
 		return
-	var p := WorldScale.vec_to_px(f.pos).floor()
-	var col: Color = f.species.color
-	# Trout hold facing into the current, so the tail trails downstream. In an
-	# eddy the current runs back upstream, so they face downstream there.
-	draw_set_transform(p, _facing_into_current(f.lie))
-	draw_rect(Rect2(Vector2(-3, 0), Vector2(6, 2)), col)
-	draw_rect(Rect2(Vector2(3, 0), Vector2(2, 1)), col)
-	draw_rect(Rect2(Vector2(4, 1), Vector2(1, 1)), col)
-	draw_set_transform(Vector2.ZERO)
-
-
-## Rotation for a trout drawn head-left so it faces into the current at `at` (m),
-## in 45-degree steps to keep the pixels crisp.
-func _facing_into_current(at: Vector2) -> float:
-	var v := _river.flow_at(at) if _river != null else Vector2.ZERO
-	if v.length() < 0.01:
-		return 0.0
-	return snappedf(wrapf(v.angle(), -PI, PI), PI / 4.0)
+	FishView.holding(self, WorldScale.vec_to_px(f.pos), _river.flow_at(f.lie), f.species.color)
 
 
 func _draw_drift(tip: Vector2) -> void:
@@ -535,18 +524,4 @@ func _draw_fight(tip: Vector2) -> void:
 	var mid := (tip + fish_px) * 0.5
 	var sag := (1.0 - fight.tension) * 10.0
 	LineView.curve(self, tip, mid + Vector2(0, sag), fish_px, LineView.tension_colour(fight.tension))
-	var p := fish_px.floor()
-	draw_rect(Rect2(p + Vector2(-3, -1), Vector2(6, 3)), hooked.species.color)
-	draw_rect(Rect2(p + Vector2(-5 if fight.run_dir > 0 else 3, -1), Vector2(2, 3)), hooked.species.color)
-
-
-func _draw_rings() -> void:
-	var alive: Array[Vector3] = []
-	for r in _rings:
-		var age := _time - r.z
-		if age > RING_SECONDS:
-			continue
-		alive.append(r)
-		var t := clampf(age / RING_SECONDS, 0.0, 1.0)
-		draw_arc(Vector2(r.x, r.y), 1.0 + 9.0 * t, 0.0, TAU, 16, Color(COL_RING, COL_RING.a * (1.0 - t)), 1.0)
-	_rings = alive
+	FishView.hooked(self, fish_px, fight.heading() + _facing(), hooked.species.color)
