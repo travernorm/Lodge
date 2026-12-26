@@ -223,6 +223,7 @@ Open the debug overlay with View (Create on a PS5 pad). Use it to check that the
 - `tests/smoke_test.gd` verifies every input action exists, loads the main scene, then plays a whole catch through the input system: a cast, the trout rising, the hook set and the fight.
 - `tests/cast_test.gd` tests the cast rhythm on its own: clean casts, false casts adding line, collapses, ticking the grass, tailing loops, early strokes, aim and pick-ups.
 - `tests/recast_test.gd` checks that every new cast, including a pick-up off the water, starts back at Short for every rule set.
+- `tests/wrong_button_test.gd` checks that the wrong button at the wrong moment breaks nothing: every other button mid-fight, reeling in while a fish has the fly, leaving practice with a cast on the water.
 - `tests/cast_rules_test.gd` plays casts under each rule set: no false casts lands Short and five clean ones land Long for every set, the tiered steps, sloppy false casts not climbing, and the tempo rules accepting any steady beat but not a broken one.
 - `tests/caught_fish_test.gd` checks that a landed fish stays out of the water for the session, never rises or bites, and frees its lie, while one that breaks off comes back.
 - `tests/fishing_test.gd` tests the stick gestures (mend loop, hook-set flick), drift and mending, the bite odds (including that 2,000 simulated casts bite at the advertised rate), rises, hook-set timing, and fight outcomes.
