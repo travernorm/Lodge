@@ -9,6 +9,7 @@
 # Usage (repo root):
 #   tools/run_tests.sh                  # all tests
 #   tools/run_tests.sh playthrough      # only tests whose name contains "playthrough"
+#   JOBS=4 tools/run_tests.sh           # the same tests, four at a time
 # Godot is found from $GODOT, then `godot` on PATH, then the macOS app.
 #   GODOT=/path/to/Godot tools/run_tests.sh
 
@@ -28,6 +29,7 @@ if [ -z "$GODOT" ]; then
 fi
 
 FILTER="${1:-}"
+JOBS="${JOBS:-1}"
 ERROR_PATTERN='SCRIPT ERROR|Parse Error|^ERROR:|^USER ERROR:'
 TIMEOUT_SECS=300
 LOG_DIR="$(mktemp -d)"
@@ -65,22 +67,51 @@ if [ -z "$FILTER" ]; then
 	cp "$LOG_DIR/project.godot" project.godot
 fi
 
-for test in tests/*_test.gd; do
+# Runs one test and prints its result in one piece, so results from tests
+# running side by side don't mix. Leaves <name>.pass or <name>.fail behind.
+run_one() {
+	local test="$1" name log code
 	name="$(basename "$test" .gd)"
-	if [ -n "$FILTER" ] && [[ "$name" != *"$FILTER"* ]]; then
-		continue
-	fi
-	echo "== $name"
 	log="$LOG_DIR/$name.log"
 	run_godot --script "res://$test" >"$log" 2>&1
 	code=$?
-	if [ $code -ne 0 ] || grep -Eq "$ERROR_PATTERN" "$log"; then
-		grep -E "FAIL|FAILED|failed|$ERROR_PATTERN" -A2 "$log" || tail -20 "$log"
-		[ $code -ne 0 ] || echo "(exited 0 but printed an error)"
-		failed+=("$name")
-	else
-		tail -1 "$log"
+	{
+		echo "== $name"
+		if [ $code -ne 0 ] || grep -Eq "$ERROR_PATTERN" "$log"; then
+			grep -E "FAIL|FAILED|failed|$ERROR_PATTERN" -A2 "$log" || tail -20 "$log"
+			[ $code -ne 0 ] || echo "(exited 0 but printed an error)"
+			touch "$LOG_DIR/$name.fail"
+		else
+			tail -1 "$log"
+			touch "$LOG_DIR/$name.pass"
+		fi
+	} >"$LOG_DIR/$name.out"
+	cat "$LOG_DIR/$name.out"
+}
+export GODOT ERROR_PATTERN TIMEOUT_SECS LOG_DIR
+export -f run_godot run_one
+
+tests=()
+for test in tests/*_test.gd; do
+	if [ -z "$FILTER" ] || [[ "$(basename "$test" .gd)" == *"$FILTER"* ]]; then
+		# The playthrough takes the longest, so side by side it starts first.
+		if [ "$JOBS" -gt 1 ] && [ "$test" = tests/playthrough_test.gd ]; then
+			tests=("$test" ${tests[@]+"${tests[@]}"})
+		else
+			tests+=("$test")
+		fi
+	fi
+done
+if [ ${#tests[@]} -gt 0 ]; then
+	printf '%s\n' "${tests[@]}" | xargs -P "$JOBS" -I{} bash -c 'run_one "$1"' _ {}
+fi
+for test in ${tests[@]+"${tests[@]}"}; do
+	name="$(basename "$test" .gd)"
+	# No result file at all (the test was killed) counts as a failure.
+	if [ -e "$LOG_DIR/$name.pass" ]; then
 		passed+=("$name")
+	else
+		failed+=("$name")
 	fi
 done
 

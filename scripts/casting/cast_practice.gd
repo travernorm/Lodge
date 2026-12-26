@@ -47,9 +47,11 @@ var _fishing: Node
 var _rules_index := 0
 var _landed_at := -1.0
 var _time := 0.0
+var _hud: Node2D
 
 
 func _ready() -> void:
+	_hud = HudLayer.add_to(self, _draw_hud)
 	_stream = get_parent() as Node2D
 	_cast = _stream.get_node(^"Cast")
 	_fishing = _stream.get_node_or_null(^"Fishing")
@@ -66,6 +68,10 @@ func current_rules() -> CastRules:
 
 func set_active(on: bool) -> void:
 	active = on
+	# A practice cast still lying there has no drift behind it: bring it in.
+	if not on and _landed_at >= 0.0 and _cast.model.state == CastModel.State.LANDED:
+		_cast.reel_in_line("")
+	_landed_at = -1.0
 	if _fishing != null:
 		_fishing.enabled = not on
 	if on:
@@ -74,8 +80,11 @@ func set_active(on: bool) -> void:
 		_cast.show_message("Practice off. Fish are biting again.", 1.0)
 
 
-## Swaps the casting rule set. Only between casts.
+## Swaps the casting rule set. Only between casts, and never with a fish on.
 func select_rules(index: int) -> bool:
+	if _fishing != null and not _fishing.can_pick_up():
+		_cast.show_message("Land the fish first to switch rules.", 0.5)
+		return false
 	if active and _cast.model.state == CastModel.State.LANDED:
 		_cast.model.reel_in()
 	elif _cast.model.state != CastModel.State.IDLE:
@@ -102,6 +111,7 @@ func _process(delta: float) -> void:
 		if active and _cast.model.state == CastModel.State.LANDED:
 			_cast.reel_in_line("")
 	queue_redraw()
+	_hud.queue_redraw()
 
 
 func _on_landed(presentation: String, _quality: float) -> void:
@@ -146,11 +156,13 @@ func _draw() -> void:
 		return
 	_draw_ruler()
 	_draw_target()
-	draw_set_transform(_stream.screen_origin())  # HUD: fixed on screen
-	_draw_header()
-	_draw_stroke_log()
-	_draw_results()
-	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_hud() -> void:
+	if active:
+		_draw_header()
+		_draw_stroke_log()
+		_draw_results()
 
 
 func _target_point() -> Vector2:
@@ -195,14 +207,14 @@ func _draw_target() -> void:
 func _draw_header() -> void:
 	var font := ThemeDB.fallback_font
 	var w: float = _stream.VIEW.x
-	draw_rect(Rect2(0, 0, w, 32), COL_PANEL)
+	_hud.draw_rect(Rect2(0, 0, w, 44), COL_PANEL)
 	var rules := current_rules()
-	draw_string(font, Vector2(4, 9), "PRACTICE  %s" % rules.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_GOOD)
+	_hud.draw_string(font, Vector2(4, 9), "PRACTICE  %s" % rules.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_GOOD)
 	var keys := "Tab/R3 rules  Sq/M look  T/L3 exit"
 	var kw := font.get_string_size(keys, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	draw_string(font, Vector2(w - kw - 4, 9), keys, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_DIM)
-	draw_multiline_string(font, Vector2(4, 18), rules.description, HORIZONTAL_ALIGNMENT_LEFT, w - 8, 8, 2, COL_DIM)
-	draw_string(font, Vector2(4, 41), "Look %s" % _cast.trial.display_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_GOOD)
+	_hud.draw_string(font, Vector2(w - kw - 4, 9), keys, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_DIM)
+	_hud.draw_multiline_string(font, Vector2(4, 18), rules.description, HORIZONTAL_ALIGNMENT_LEFT, w - 8, 8, 2, COL_DIM)
+	_hud.draw_string(font, Vector2(4, 41), "Look %s" % _cast.trial.display_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_GOOD)
 
 
 ## Each stroke of the current (or last) cast as a bar: its length is how long
@@ -220,10 +232,10 @@ func _draw_stroke_log() -> void:
 			"seconds": model.stroke_progress() * model.phase_ideal, "ideal": model.phase_ideal, "quality": -1.0})
 	if rows.size() > LOG_ROWS:
 		rows = rows.slice(rows.size() - LOG_ROWS)
-	var origin := Vector2(_stream.VIEW.x - 104, 36)
+	var origin := Vector2(_stream.VIEW.x - 104, 48)
 	var height := 12 + rows.size() * 7
-	draw_rect(Rect2(origin - Vector2(2, 2), Vector2(102, height)), COL_PANEL)
-	draw_string(font, origin + Vector2(0, 7), "strokes  falses %d  line %.1f m" % [model.false_casts, model.line_out],
+	_hud.draw_rect(Rect2(origin - Vector2(2, 2), Vector2(102, height)), COL_PANEL)
+	_hud.draw_string(font, origin + Vector2(0, 7), "strokes  falses %d  line %.1f m" % [model.false_casts, model.line_out],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_DIM)
 	for i in rows.size():
 		var s := rows[i]
@@ -231,22 +243,22 @@ func _draw_stroke_log() -> void:
 		var col := COL_GOOD if s.quality >= 0.99 else (COL_OK if s.quality >= 0.6 else COL_BAD)
 		if s.quality < 0.0:
 			col = COL_DIM
-		draw_string(font, Vector2(origin.x, y + 5), "B" if s.kind == "back" else "F", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_DIM)
+		_hud.draw_string(font, Vector2(origin.x, y + 5), "B" if s.kind == "back" else "F", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_DIM)
 		var bar := Rect2(origin.x + 7, y, minf(s.seconds * BAR_SCALE, 90.0), 4)
-		draw_rect(bar, col)
+		_hud.draw_rect(bar, col)
 		var ix := origin.x + 7 + minf(s.ideal * BAR_SCALE, 90.0)
-		draw_line(Vector2(ix, y - 1), Vector2(ix, y + 5), COL_IDEAL, 1.0)
+		_hud.draw_line(Vector2(ix, y - 1), Vector2(ix, y + 5), COL_IDEAL, 1.0)
 
 
 func _draw_results() -> void:
 	var font := ThemeDB.fallback_font
-	var origin := Vector2(4, 36)
+	var origin := Vector2(4, 48)
 	var summary := PackedStringArray()
 	for t in TARGETS:
 		summary.append("%s %d/%d" % [t, tally[t][0], tally[t][1]])
 	var lines := PackedStringArray(["  ".join(summary)])
 	lines.append_array(PackedStringArray(results))
-	draw_rect(Rect2(origin - Vector2(2, 2), Vector2(176, 4 + lines.size() * 9)), COL_PANEL)
+	_hud.draw_rect(Rect2(origin - Vector2(2, 2), Vector2(176, 4 + lines.size() * 9)), COL_PANEL)
 	for i in lines.size():
 		var col := COL_TEXT if i == 0 else (COL_GOOD if lines[i].contains("HIT") else COL_DIM)
-		draw_string(font, origin + Vector2(0, 7 + i * 9), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
+		_hud.draw_string(font, origin + Vector2(0, 7 + i * 9), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)

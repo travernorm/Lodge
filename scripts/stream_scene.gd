@@ -187,6 +187,11 @@ func _setup_streamer() -> void:
 		Rect2(_walker.feet - VIEW, VIEW * 2.0))
 
 
+## The cast node, so a WorldRoot can carry the casting rules into the next section.
+func casting() -> Node:
+	return get_node_or_null(^"Cast")
+
+
 ## The fishing node, so a WorldRoot can carry the day into the next section.
 func fishing() -> Node:
 	return get_node_or_null(^"Fishing")

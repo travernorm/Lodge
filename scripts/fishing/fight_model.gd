@@ -7,6 +7,10 @@ extends RefCounted
 ## runs spikes the tension, and holding tension at the top snaps the tippet. Too
 ## little pressure for too long and it throws the hook. Pushing the stick against
 ## the direction it's running (side pressure) tires it faster.
+##
+## The angle and the stick are as the angler sees them, facing the water: up is
+## straight across, whichever bank they fish from. The owner turns them to and
+## from the screen.
 
 enum Result { FIGHTING, LANDED, SNAPPED, THREW_HOOK }
 
@@ -21,6 +25,9 @@ const LAND_STAMINA := 0.25
 const MAX_DISTANCE := 18.75  # m: run past this and it breaks off
 const RUN_TIME := Vector2(0.6, 1.4)
 const REST_TIME := Vector2(1.0, 2.2)
+## How far round to the angler's left and right a run goes (radians).
+const RUN_LEFT := -PI + 0.25
+const RUN_RIGHT := -0.25
 ## How hard a fish past the rod's rating loads it: tension x (1 + OVERLOAD x
 ## how far over it is). A fish 25% over pulls 1.5x as hard (REQ-0005).
 const OVERLOAD := 2.0
@@ -28,11 +35,12 @@ const OVERLOAD := 2.0
 var species: FishSpecies
 var tension := 0.0
 var stamina := 1.0
+## Line out past the rod (m), with the rod pointed at the fish.
 var distance := 0.0
-## Direction from the rod tip to the fish, in radians (-PI/2 is straight across).
+## Direction from the angler's hand to the fish, in radians (-PI/2 is straight across).
 var angle := -PI / 2.0
 var running := true
-## -1 running upstream (left), 1 downstream (right).
+## -1 running to the angler's left, 1 to their right.
 var run_dir := 1.0
 ## Tension multiplier from a fish too big for the rod; 1 within its rating.
 var rod_load := 1.0
@@ -47,7 +55,8 @@ func _init(p_species: FishSpecies, start_distance: float, start_angle: float, rn
 	species = p_species
 	rod_load = maxf(1.0, p_rod_load)
 	distance = start_distance
-	angle = start_angle
+	# Measured from straight behind the angler, so left and right never wrap.
+	angle = wrapf(start_angle, -1.5 * PI, 0.5 * PI)
 	_rng = rng
 	# Every fish bolts the moment it feels the hook.
 	running = true
@@ -68,7 +77,16 @@ func effort() -> float:
 	return (1.0 if running else 0.25) * species.pull * lerpf(0.35, 1.0, stamina)
 
 
-func update(dt: float, stick: Vector2) -> Result:
+## Which way the fish points: along its swing round the angler, the way it runs.
+func heading() -> float:
+	return angle + run_dir * PI / 2.0
+
+
+## `can_swim`, when given, takes an angle and a distance and says whether that
+## is water: a run stops at the bank or a boulder instead of going through it.
+func update(dt: float, stick: Vector2, can_swim := Callable()) -> Result:
+	var was_angle := angle
+	var was_distance := distance
 	_phase_timer -= dt
 	if _phase_timer <= 0.0:
 		running = not running
@@ -88,7 +106,13 @@ func update(dt: float, stick: Vector2) -> Result:
 	var away := e * RUN_SPEED * (1.0 if running else 0.3)
 	distance = maxf(0.0, distance + (away - pressure * REEL_SPEED) * dt)
 	if running:
-		angle = clampf(angle + run_dir * e * 0.6 * dt, -PI + 0.25, -0.25)
+		# A fish hooked past the end of the swing isn't snapped back to it: it
+		# just can't run any further that way.
+		angle = clampf(angle + run_dir * e * 0.6 * dt, minf(angle, RUN_LEFT), maxf(angle, RUN_RIGHT))
+	if can_swim.is_valid() and not can_swim.call(angle, distance):
+		angle = was_angle
+		if distance > was_distance and can_swim.call(angle, was_distance) and not can_swim.call(angle, distance):
+			distance = was_distance
 
 	_over = _over + dt if tension >= 0.999 else 0.0
 	if _over >= SNAP_HOLD or distance > MAX_DISTANCE:

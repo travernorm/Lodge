@@ -2,8 +2,8 @@ class_name WorldRoot
 extends Node
 ## The game's root (REQ-0014): plays one section of river at a time from the
 ## world map, and when the angler walks into a section's exit, fades out,
-## swaps in the next section at its arrival point with the same day, tackle
-## and catches, and fades back in. Each section is scenes/main.tscn with its
+## swaps in the next section at its arrival point with the same day, tackle,
+## catches and casting rules, and fades back in. Each section is scenes/main.tscn with its
 ## stretch set; the world root calls it down and listens for section_exit.
 
 ## How long each half of the fade lasts (s): well under a second in all.
@@ -55,6 +55,7 @@ func _enter(stretch: Stretch, arrive_at: Vector2, old: Node) -> void:
 	next.links = world.links_from(stretch)
 	if old != null and old.fishing() != null and next.fishing() != null:
 		next.fishing().take_session(old.fishing())
+		next.casting().take_session(old.casting())
 	next.section_exit.connect(_on_section_exit)
 	if old != null:
 		remove_child(old)
