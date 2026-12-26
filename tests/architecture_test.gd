@@ -91,7 +91,7 @@ const DEBT_UNSEEDED := {
 const DEBT_LOOSE := {}
 ## R9 debt: line caps above MAX_LINES. Steps A and A2 bring them down.
 const DEBT_LINES := {
-	"res://scripts/fishing/fishing_controller.gd": 540,  # F1: step A (HUD, line and fish drawing moved to FishingHud, LineView and FishView)
+	"res://scripts/fishing/fishing_controller.gd": 537,  # F1: step A (HUD, line and fish drawing moved to FishingHud, LineView and FishView)
 }
 
 var _failures := 0
