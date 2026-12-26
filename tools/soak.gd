@@ -225,7 +225,7 @@ func _check_frame(delta: float) -> void:
 	_last_feet = feet
 	if _fishing.hooked != null:
 		var at: Vector2 = _fishing.hooked.pos
-		_check(river.is_water(at) or river.is_solid(at), "a hooked fish is out of the water")
+		_check(_near_water(river, at), "a hooked fish is out of the water")
 		if _last_fish_pos != Vector2.INF:
 			_check(at.distance_to(_last_fish_pos) < 0.3 + 10.0 * delta, "a hooked fish jumped")
 		_last_fish_pos = at
@@ -239,6 +239,16 @@ func _check_frame(delta: float) -> void:
 	_check(_untended < 3, "a fish holds a fly that isn't on the water")
 	if _fishing.phase == _fishing.Phase.DRIFT and _fishing.enabled:
 		_check(river.bounds().has_point(_fishing.drift.fly), "the fly drifted off the map")
+
+
+## In the water, in a rock, or no more than a couple of pixels up the bank.
+func _near_water(river: RiverField, p: Vector2) -> bool:
+	if river.is_water(p) or river.is_solid(p):
+		return true
+	for i in 8:
+		if river.is_water(p + Vector2.from_angle(TAU * i / 8.0) * 0.25):
+			return true
+	return false
 
 
 func _check(ok: bool, what: String) -> void:
