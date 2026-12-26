@@ -233,7 +233,8 @@ func _process(delta: float) -> void:
 ## Y cycles flies and L2 rods (Tackle), only while the line is reeled in.
 func _change_tackle(rod: bool) -> void:
 	if _cast.model.state != CastModel.State.IDLE:
-		_cast.show_message("Reel in first (B) to change %s." % ("rods" if rod else "flies"), 0.5)
+		var first := "Land the fish" if phase == Phase.FIGHT else "Reel in first (B)"
+		_cast.show_message("%s to change %s." % [first, "rods" if rod else "flies"], 0.5)
 		return
 	var text := tackle.cycle_rod() if rod else tackle.cycle_fly()
 	_cast.model.rod = tackle.rod()
@@ -302,10 +303,13 @@ func _update_drift(delta: float) -> void:
 		_end_drift()
 
 
-func _end_drift() -> void:
-	phase = Phase.NONE
+## The fly is leaving the water: any fish that was after it, or had it, lets go.
+func _end_drift(next := Phase.NONE) -> void:
+	phase = next
 	_fly_taken = false
 	drift.drag = 0.0
+	for f in fish:
+		f.let_go()
 
 
 ## The rod snaps up whatever happens. Hook a fish and the fight starts;
@@ -325,16 +329,10 @@ func _try_set() -> void:
 				_cast.show_message("Too soon! You pulled it away from the fish.", 0.2)
 			Fish.SetResult.TOO_LATE:
 				_cast.show_message("Too late. It spat the fly.", 0.3)
-		_start_reel()
+		_end_drift(Phase.REEL)
 		return
 	_cast.show_message("Nothing there. Reeling in.", 0.6)
-	_start_reel()
-
-
-func _start_reel() -> void:
-	phase = Phase.REEL
-	_fly_taken = false
-	drift.drag = 0.0
+	_end_drift(Phase.REEL)
 
 
 func _update_reel(delta: float) -> void:

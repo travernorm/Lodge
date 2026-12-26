@@ -11,6 +11,9 @@ extends SceneTree
 
 const HOLD_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down",
 	&"rod_left", &"rod_right", &"rod_up", &"rod_down", &"cast_back", &"cast_forward", &"interact"]
+## Buttons a player might hit by mistake with a fish on.
+const MASH: Array[StringName] = [&"back", &"cast_back", &"cast_forward", &"practice_mode", &"cycle_rules",
+	&"change_fly", &"change_rod", &"mend", &"debug_weather", &"toggle_debug"]
 
 var _world: Node
 var _rng := RandomNumberGenerator.new()
@@ -25,6 +28,7 @@ var _cast: Node
 var _fishing: Node
 var _last_fish_pos := Vector2.INF
 var _last_feet := Vector2.INF
+var _untended := 0  # frames a fish has held the fly with no drift
 
 
 func _initialize() -> void:
@@ -161,7 +165,8 @@ func _fish() -> void:
 			taken = taken or f.state == Fish.State.TAKEN
 		if taken:
 			await _wait(_rng.randf_range(0.1, 1.2))
-			await _tap(&"interact")
+			# Mostly the right button. Now and then a panicked one.
+			await _tap(&"interact" if _rng.randf() < 0.85 else MASH[_rng.randi() % MASH.size()])
 			break
 		if _rng.randf() < 0.01:
 			await _tap(&"mend")
@@ -189,6 +194,10 @@ func _fight() -> void:
 		want = want.rotated(_stream.facing_angle()) if skill < 0.9 else Vector2.ZERO
 		_hold(&"rod_left", &"rod_right", want.x)
 		_hold(&"rod_up", &"rod_down", want.y)
+		# Fumbling: every other button, and trying to walk, in the middle of it.
+		if _rng.randf() < 0.01:
+			_hold(&"move_left", &"move_right", _rng.randf_range(-1.0, 1.0))
+			await _tap(MASH[_rng.randi() % MASH.size()])
 		await _step()
 	_release_all()
 	_check(_fishing.phase != _fishing.Phase.FIGHT, "a fight never ended")
@@ -204,12 +213,15 @@ func _check_frame(delta: float) -> void:
 	var state: int = _cast.model.state
 	_check(_fishing.phase == _fishing.Phase.NONE or state == CastModel.State.LANDED or _fishing.phase == _fishing.Phase.DRIFT,
 		"fishing (phase %d) while the cast is %s" % [_fishing.phase, CastModel.State.keys()[state]])
+	_check(_fishing.phase != _fishing.Phase.FIGHT or state == CastModel.State.LANDED,
+		"fighting a fish with the line reeled in")
 	_check(_cast.fly_pos.is_finite() and _fishing.drift.fly.is_finite() and _fishing.drift.belly.is_finite(), "a position that isn't a number")
 	var river: RiverField = _stream.river
 	var feet: Vector2 = _stream.angler_pos
 	_check(Footing.can_stand(river, WorldScale.vec_to_m(feet)), "the angler is standing in the water or in a rock")
 	if _last_feet != Vector2.INF:
 		_check(feet.distance_to(_last_feet) <= Angler.SPEED * 1.5 * delta + 0.5, "the angler jumped")
+		_check(feet == _last_feet or _fishing.phase == _fishing.Phase.NONE, "the angler walked with line out")
 	_last_feet = feet
 	if _fishing.hooked != null:
 		var at: Vector2 = _fishing.hooked.pos
@@ -223,7 +235,8 @@ func _check_frame(delta: float) -> void:
 	for f: Fish in _fishing.fish:
 		taken += 1 if f.state == Fish.State.TAKEN else 0
 	_check(taken <= 1, "two fish have the fly")
-	_check(taken == 0 or _fishing.phase == _fishing.Phase.DRIFT or _fishing.phase == _fishing.Phase.NONE, "a fish holds the fly with no drift")
+	_untended = _untended + 1 if taken > 0 and _fishing.phase != _fishing.Phase.DRIFT else 0
+	_check(_untended < 3, "a fish holds a fly that isn't on the water")
 	if _fishing.phase == _fishing.Phase.DRIFT and _fishing.enabled:
 		_check(river.bounds().has_point(_fishing.drift.fly), "the fly drifted off the map")
 

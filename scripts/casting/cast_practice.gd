@@ -68,6 +68,10 @@ func current_rules() -> CastRules:
 
 func set_active(on: bool) -> void:
 	active = on
+	# A practice cast still lying there has no drift behind it: bring it in.
+	if not on and _landed_at >= 0.0 and _cast.model.state == CastModel.State.LANDED:
+		_cast.reel_in_line("")
+	_landed_at = -1.0
 	if _fishing != null:
 		_fishing.enabled = not on
 	if on:
@@ -76,8 +80,11 @@ func set_active(on: bool) -> void:
 		_cast.show_message("Practice off. Fish are biting again.", 1.0)
 
 
-## Swaps the casting rule set. Only between casts.
+## Swaps the casting rule set. Only between casts, and never with a fish on.
 func select_rules(index: int) -> bool:
+	if _fishing != null and not _fishing.can_pick_up():
+		_cast.show_message("Land the fish first to switch rules.", 0.5)
+		return false
 	if active and _cast.model.state == CastModel.State.LANDED:
 		_cast.model.reel_in()
 	elif _cast.model.state != CastModel.State.IDLE:

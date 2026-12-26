@@ -246,6 +246,12 @@ func leave(landed := false) -> void:
 	pos = lie
 
 
+## The fly is gone (reeled in, or picked up for another cast): back to its lie.
+func let_go() -> void:
+	if state == State.WAITING or state == State.RISING or state == State.TAKEN:
+		_settle()
+
+
 func _settle() -> void:
 	state = State.HOLDING
 	pos = lie
