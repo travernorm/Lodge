@@ -2,7 +2,7 @@ extends Node2D
 ## Casting practice range. Toggle with T (L3, click the left stick).
 ##
 ## While it's on, fish don't bite. A target marks Short, Middle or Long in
-## turn, every cast is scored against it, and a stroke log shows how long you
+## turn (as far as the rod reaches), every cast is scored against it, and a stroke log shows how long you
 ## held each bumper against what the rules wanted. Tab (R3) swaps the casting
 ## rule set, so different rhythms can be compared back to back. Square (M)
 ## with the line in steps the cast look (CastLook versions, a feel experiment).
@@ -60,6 +60,17 @@ func _ready() -> void:
 	for i in chassis.size():
 		if chassis[i] == _cast.model.rules:
 			_rules_index = i
+	if _fishing != null:
+		_fishing.enabled = not active
+
+
+## Carries on from the section the angler left (REQ-0014), before this one
+## joins the tree: practice stays on, with its score.
+func take_session(from: Node) -> void:
+	active = from.active
+	target_index = from.target_index
+	tally = from.tally
+	results = from.results
 
 
 func current_rules() -> CastRules:
@@ -68,6 +79,7 @@ func current_rules() -> CastRules:
 
 func set_active(on: bool) -> void:
 	active = on
+	_keep_target_in_reach()
 	# A practice cast still lying there has no drift behind it: bring it in.
 	if not on and _landed_at >= 0.0 and _cast.model.state == CastModel.State.LANDED:
 		_cast.reel_in_line("")
@@ -106,6 +118,8 @@ func _process(delta: float) -> void:
 	# Feel experiment: mend does nothing with the line in, so here it steps the cast look.
 	if active and Input.is_action_just_pressed(Controls.MEND) and _cast.model.state == CastModel.State.IDLE:
 		_cast.next_look_style()
+	if active and _cast.model.state == CastModel.State.IDLE:
+		_keep_target_in_reach()  # he may have changed rods
 	if active and _landed_at >= 0.0 and _time - _landed_at > AUTO_REEL_DELAY:
 		_landed_at = -1.0
 		if active and _cast.model.state == CastModel.State.LANDED:
@@ -132,7 +146,15 @@ func _on_landed(presentation: String, _quality: float) -> void:
 	else:
 		_cast.show_message("%s, %.1f m. Wanted %s." % [got, model.last_reach, target], 0.4)
 	target_index = (target_index + 1) % TARGETS.size()
+	_keep_target_in_reach()
 	_landed_at = _time
+
+
+## Skips a target the rod can't reach: Dad's 4-weight never lands a Long.
+func _keep_target_in_reach() -> void:
+	var starts := [0.0, CastRules.SHORT_MAX, CastRules.MIDDLE_MAX]
+	if _cast.model.max_line(LONG_RULER_M) <= starts[target_index]:
+		target_index = 0
 
 
 func _on_collapsed(_reason: String) -> void:
