@@ -151,9 +151,12 @@ func _test_quick() -> void:
 
 func _test_scene_stocks() -> void:
 	var main: Node = (load(SCENE) as PackedScene).instantiate()
+	# A pinned day: some days no fish holds near the start.
+	var fishing: Node = main.get_node(^"Fishing")
+	fishing.fixed_conditions = _summer_dusk()
+	fishing.fixed_seed = 1234
 	root.add_child(main)
 	await process_frame
-	var fishing: Node = main.get_node(^"Fishing")
 	var river: SectionField = main.river
 	var streamer: RiverStreamer = main.get(&"_streamer")
 	var fish: Array[Fish] = fishing.fish
