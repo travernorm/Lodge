@@ -87,7 +87,8 @@ func shown_keys() -> Array:
 
 func _draw() -> void:
 	for entry: Array in _shown.values():
-		draw_texture(entry[0], (entry[1] as Rect2).position)
+		if entry[0] != null:
+			draw_texture(entry[0], (entry[1] as Rect2).position)
 
 
 ## Every built chunk not shown or being painted starts painting (chunks a

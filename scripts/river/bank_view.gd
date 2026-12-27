@@ -104,11 +104,18 @@ func drop_chunk(key: Vector2i) -> void:
 ## G = cut bank face height, B = how far gravel reaches past this point, each
 ## mapped to 0..1 by the ranges above; A = wet.
 static func data_image(river: RiverField, look: BankLook) -> Image:
-	var n := river.cols * river.rows
-	var inside := _inside_bars(river)
+	var inside := inside_bars(river)
 	var data := PackedByteArray()
-	data.resize(n * 4)
-	for idx in n:
+	data.resize(river.cols * river.rows * 4)
+	for j in river.rows:
+		data_row(river, look, inside, data, j)
+	return Image.create_from_data(river.cols, river.rows, false, Image.FORMAT_RGBA8, data)
+
+
+## One row of data_image() into `data`, so a ChunkPainter can bake a chunk's a
+## little per frame. `inside` comes from inside_bars().
+static func data_row(river: RiverField, look: BankLook, inside: PackedFloat32Array, data: PackedByteArray, j: int) -> void:
+	for idx in range(j * river.cols, (j + 1) * river.cols):
 		var shore := clampf(river.shore[idx], 0.0, SHORE_RANGE) if not river.shore.is_empty() else SHORE_RANGE
 		var b := river.bend[idx] if not river.bend.is_empty() else 0.0
 		var gravel := BankZones.with_bar(BankZones.gravel_m(b, look), shore, inside[idx])
@@ -116,11 +123,10 @@ static func data_image(river: RiverField, look: BankLook) -> Image:
 		data[idx * 4 + 1] = clampi(roundi(BankZones.face_m(b, look) / FACE_RANGE * 255.0), 0, 255)
 		data[idx * 4 + 2] = clampi(roundi((gravel - shore - REACH_LOW) / REACH_RANGE * 255.0), 0, 255)
 		data[idx * 4 + 3] = 255 if river.wet.is_empty() or river.wet[idx] == 1 else 0
-	return Image.create_from_data(river.cols, river.rows, false, Image.FORMAT_RGBA8, data)
 
 
 ## Per cell, how far inside the nearest gravel bar it is (m; 0 = outside).
-static func _inside_bars(river: RiverField) -> PackedFloat32Array:
+static func inside_bars(river: RiverField) -> PackedFloat32Array:
 	var inside := PackedFloat32Array()
 	inside.resize(river.cols * river.rows)
 	for f in river.features:

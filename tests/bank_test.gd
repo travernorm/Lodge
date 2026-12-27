@@ -100,7 +100,7 @@ func _test_gravel_bars() -> void:
 	g.centre = river.cell_pos(river.cols / 2, river.rows / 2)
 	g.radius = 2.0
 	river.features.append(g)
-	var inside := BankView._inside_bars(river)
+	var inside := BankView.inside_bars(river)
 	var at := (river.rows / 2) * river.cols + river.cols / 2
 	_check(absf(inside[at] - 2.0) < 0.01, "gravel bar: its centre is a full radius inside it")
 	_check(inside[0] == 0.0, "gravel bar: cells far away aren't inside it")

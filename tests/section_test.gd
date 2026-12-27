@@ -33,6 +33,7 @@ func _initialize() -> void:
 	_test_drop_and_rebuild(sec)
 	_test_lies_across_chunks(sec)
 	_test_long_section(load(UPPER_FALL))
+	_test_painting_in_steps(load(UPPER_FALL))
 	_test_falls_and_bridge(load(UPPER_FALL))
 	_test_scene_streams.call_deferred()
 
@@ -171,6 +172,33 @@ func _test_long_section(st: Stretch) -> void:
 		if sec.bounds().has_point(sec.centre[k]) and not sec.is_solid(sec.centre[k]) and not sec.is_water(sec.centre[k]):
 			dry += 1
 	_check(dry == 0, "the river is wet along its whole centreline, boulders aside (%d dry points)" % dry)
+
+
+## Painting a chunk is spread over frames too: no step stalls one, the bank's
+## image is the same as baking it whole, and there's no ground picture where
+## the water and bank views cover it all.
+func _test_painting_in_steps(st: Stretch) -> void:
+	var sec := SectionField.new()
+	sec.setup(st)
+	var look: BankLook = load("res://data/bank_looks/spring.tres")
+	var key := sec.key_of(sec.centre[sec.centre.size() / 2])
+	var field := sec.chunk(key)
+	var worst := INF
+	var painter: ChunkPainter
+	for again in 3:  # the best of three, so a busy machine doesn't fail it
+		if painter != null:
+			painter.free()
+		painter = ChunkPainter.new(field, sec.chunk_rect(key), true, true, 1, look)
+		var longest := 0.0
+		while not painter.done():
+			var t0 := Time.get_ticks_usec()
+			painter.step(1)
+			longest = maxf(longest, (Time.get_ticks_usec() - t0) / 1000.0)
+		worst = minf(worst, longest)
+	_check(worst <= STEP_MS, "no painting step runs long (worst %.1f ms)" % worst)
+	_check(painter.bank_img.get_data() == BankView.data_image(field, look).get_data(), "the bank painted in rows is the bank baked whole")
+	_check(painter.ground == null, "no ground picture under the water and bank views")
+	painter.free()
 
 
 ## The Upper Fall opens under a waterfall with a footbridge below it: nothing

@@ -24,7 +24,8 @@ const BANDS: Array[Color] = [COL_SHALLOW, COL_RIFFLE, COL_WATER, COL_POOL, COL_D
 const CUTS: Array[float] = [0.1, 0.38, 0.62, 0.86]
 const DITHER: Array[float] = [-0.03, 0.01, 0.03, -0.01]
 
-## The ground picture, the WaterView's field and edge images, and the
+## The ground picture (null when the water and bank views cover all of it), the
+## WaterView's field and edge images, and the
 ## BankView's image (when it has a look), once done.
 var ground: ImageTexture
 var field_img: Image
@@ -44,6 +45,8 @@ var _stage := 0
 var _at := 0
 # Scratch.
 var _field_data := PackedByteArray()
+var _bank_data := PackedByteArray()
+var _inside_bars := PackedFloat32Array()
 var _bank := PackedFloat32Array()
 var _rock := PackedFloat32Array()
 var _scale := Vector2i.ONE
@@ -71,17 +74,13 @@ func _init(river: RiverField, area: Rect2, clear_water: bool, clear_land := fals
 	_bank.resize(river.cols * river.rows)
 	_rock.resize(river.cols * river.rows)
 	_rock.fill(WaterView.EDGE_RANGE)
-	_ground.resize(_area.size.x * _area.size.y * 4)
-	_stages = [
-		[_field_row, river.rows],
-		[_edge_row, river.rows],
-		[_prepare_ground, 1],
-		[_prepare_layer, 4],
-		[_ground_row, _area.size.y],
-		[_finish, 1],
-	]
+	_stages = [[_field_row, river.rows], [_edge_row, river.rows], [_water_images, 1]]
 	if bank_look != null:
-		_stages.insert(2, [_bank_image, 1])
+		_bank_data.resize(river.cols * river.rows * 4)
+		_stages.append_array([[_prepare_bank, 1], [_bank_row, river.rows], [_bank_image, 1]])
+	if not (clear_water and clear_land):
+		_ground.resize(_area.size.x * _area.size.y * 4)
+		_stages.append_array([[_prepare_layer, 4], [_ground_row, _area.size.y], [_finish, 1]])
 
 
 ## Paints up to `units` rows. True when everything is painted.
@@ -106,8 +105,18 @@ func run() -> void:
 	step(1 << 30)
 
 
+func _prepare_bank(_unit: int) -> void:
+	_inside_bars = BankView.inside_bars(_river)
+
+
+func _bank_row(j: int) -> void:
+	BankView.data_row(_river, _bank_look, _inside_bars, _bank_data, j)
+
+
 func _bank_image(_unit: int) -> void:
-	bank_img = BankView.data_image(_river, _bank_look)
+	bank_img = Image.create_from_data(_river.cols, _river.rows, false, Image.FORMAT_RGBA8, _bank_data)
+	_bank_data = PackedByteArray()
+	_inside_bars = PackedFloat32Array()
 
 
 func _field_row(j: int) -> void:
@@ -118,19 +127,18 @@ func _edge_row(j: int) -> void:
 	WaterView.edge_row(_river, _bank, _rock, j)
 
 
-## The field's per-cell layers scaled up to whole pixels (bilinear), so each
-## ground pixel can be classified. Each cell is the same number of pixels
-## everywhere, so neighbouring chunks line up.
-func _prepare_ground(_unit: int) -> void:
+func _water_images(_unit: int) -> void:
 	field_img = Image.create_from_data(_river.cols, _river.rows, false, Image.FORMAT_RGBA8, _field_data)
 	edge_img = WaterView.edge_image_from(_river, _bank, _rock)
 	_field_data = PackedByteArray()
-	var cell_px := roundi(RiverField.CELL * WorldScale.PX_PER_M)
-	_scale = Vector2i(_river.cols, _river.rows) * cell_px
 
 
-## One layer per step: depth, wet, shore, bend.
+## The field's per-cell layers scaled up to whole pixels (bilinear), so each
+## ground pixel can be classified. Each cell is the same number of pixels
+## everywhere, so neighbouring chunks line up. One layer per step: depth, wet,
+## shore, bend.
 func _prepare_layer(n: int) -> void:
+	_scale = Vector2i(_river.cols, _river.rows) * roundi(RiverField.CELL * WorldScale.PX_PER_M)
 	match n:
 		0: _depth = _layer(_river.depth, 1.0)
 		1: _wet = _layer(PackedFloat32Array(Array(_river.wet)), 1.0)
