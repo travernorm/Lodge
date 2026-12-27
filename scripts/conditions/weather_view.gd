@@ -75,10 +75,12 @@ var _label: Node2D
 
 
 func _ready() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = fall_seed
-	sky = SkyLight.new(rng)
-	lightning = LightningModel.new(fall_seed)
+	var carried := sky != null  # take_session()
+	if not carried:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = fall_seed
+		sky = SkyLight.new(rng)
+		lightning = LightningModel.new(fall_seed)
 	_mat.shader = SHADER
 	_fall = WeatherFallView.new(fall_seed)
 	add_child(_fall)
@@ -90,9 +92,18 @@ func _ready() -> void:
 	_label.draw.connect(_draw_label)
 	add_child(_label)
 	_on_look_changed()
-	if conditions != null:
+	if conditions != null and not carried:
 		sky.begin(conditions.slot)
 	_retarget(false)
+
+
+## Carries on from the section the angler left (REQ-0014), before this one
+## joins the tree: the same sky, so the light, the clouds, the wet ground and
+## a storm pick up where they were.
+func take_session(from: WeatherView) -> void:
+	conditions = from.conditions
+	sky = from.sky
+	lightning = from.lightning
 
 
 ## The day changed (a new visit, a new slot, or the debug key). A new slot or

@@ -187,12 +187,15 @@ func _setup_streamer() -> void:
 		Rect2(_walker.feet - VIEW, VIEW * 2.0))
 
 
-## The cast node, so a WorldRoot can carry the casting rules into the next section.
-func casting() -> Node:
-	return get_node_or_null(^"Cast")
+## The parts that carry on when the angler walks into another section, always
+## in this order (null where the scene has none). Each has a take_session(from),
+## which the WorldRoot calls with its opposite number in the section he left.
+func session_parts() -> Array[Node]:
+	return [get_node_or_null(^"Fishing"), get_node_or_null(^"Cast"), get_node_or_null(^"Practice"),
+		get_node_or_null(^"Weather/WeatherView"), get_node_or_null(^"Grass")]
 
 
-## The fishing node, so a WorldRoot can carry the day into the next section.
+## The fishing node, for tools and tests that play a section.
 func fishing() -> Node:
 	return get_node_or_null(^"Fishing")
 
