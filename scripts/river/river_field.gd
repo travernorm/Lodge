@@ -274,7 +274,6 @@ static func pick_weighted(cells: Array[Vector2], weights: PackedFloat32Array,
 	return cells[-1]
 
 
-## Stretch only: the index of the centreline point nearest p (m), or -1.
 ## Which way the water runs at `p` (m), for the drift's bow and mends: the
 ## local current, so a fly in an eddy mends against the eddy's reversed
 ## current, or the centreline where the water is slack. The test screen's
@@ -289,15 +288,30 @@ func downstream_at(p: Vector2) -> Vector2:
 	return centre_dir[k] if k >= 0 else Vector2.RIGHT
 
 
-func nearest_centre(p: Vector2) -> int:
+## Stretch only: the index of the centreline point nearest p (m), or -1.
+## `among` narrows the search to some of the points (centre_points_by()).
+func nearest_centre(p: Vector2, among := PackedInt32Array()) -> int:
 	var best := -1
 	var best_d := INF
-	for k in centre.size():
+	for n in (centre.size() if among.is_empty() else among.size()):
+		var k := n if among.is_empty() else among[n]
 		var d := p.distance_squared_to(centre[k])
 		if d < best_d:
 			best_d = d
 			best = k
 	return best
+
+
+## The centreline points that water inside `area` (m) can be nearest to: water
+## is never further than half the river's width from the centreline. A section
+## is hundreds of points long; one chunk of it only needs a few dozen.
+func centre_points_by(area: Rect2) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var near := area.grow(channel.half_width + CHANNEL_STEP) if channel != null else area
+	for k in centre.size():
+		if near.has_point(centre[k]):
+			out.append(k)
+	return out
 
 
 func cell_pos(i: int, j: int) -> Vector2:

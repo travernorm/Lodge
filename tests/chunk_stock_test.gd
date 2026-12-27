@@ -13,6 +13,9 @@ const SCENE := "res://scenes/upper_fall.tscn"
 const CHUNKS := 8
 ## Days for the average count.
 const DAYS := 200
+## The longest one chunk may take to stock (ms): it happens in a single frame
+## of a walk. Several times what a laptop takes, as headless CI is slow.
+const STOCK_MS := 25.0
 
 var _failures := 0
 var _calendar: Calendar = load("res://data/calendar.tres")
@@ -31,6 +34,7 @@ func _initialize() -> void:
 	_test_walk_order()
 	_test_caught_stay_gone()
 	_test_count()
+	_test_quick()
 	_test_scene_stocks.call_deferred()
 
 
@@ -114,6 +118,35 @@ func _test_count() -> void:
 		total += s.all_plans(c, 1000 + day).size()
 	var mean := float(total) / DAYS
 	_check(holding.size() >= 3 and absf(mean - want) < 0.15 * want, "fish follow fish_per_100m: %.1f a day, want %.1f" % [mean, want])
+
+
+## Stocking a chunk only searches the centreline near it, and finds the same
+## nearest points as searching all of it.
+func _test_quick() -> void:
+	var c := _summer_dusk()
+	var stocker := _stocker(_keys)
+	var worst := 0.0
+	var differ := 0
+	var most := 0
+	for key in _keys:
+		var best := INF
+		for again in 3:  # the quickest of three, so a busy machine doesn't fail it
+			var t0 := Time.get_ticks_usec()
+			stocker.plans_for(key, c, 1234)
+			best = minf(best, (Time.get_ticks_usec() - t0) / 1000.0)
+		worst = maxf(worst, best)
+		var field := _section.chunk(key)
+		var own := _section.chunk_rect(key)
+		var near := field.centre_points_by(own)
+		most = maxi(most, near.size())
+		for y in range(int(own.position.y), int(own.end.y)):
+			for x in range(int(own.position.x), int(own.end.x)):
+				var p := Vector2(x, y)
+				if field.is_water(p) and field.nearest_centre(p, near) != field.nearest_centre(p):
+					differ += 1
+	_check(differ == 0, "a chunk's own centreline points give the same nearest point as the whole river's (%d differ)" % differ)
+	_check(most < _section.centre.size() / 4, "and they are few (%d of %d at most)" % [most, _section.centre.size()])
+	_check(worst < STOCK_MS, "stocking a chunk fits in a frame or so (worst %.1f ms)" % worst)
 
 
 func _test_scene_stocks() -> void:
