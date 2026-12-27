@@ -19,6 +19,9 @@ const PUSH_NAMES: Array[String] = ["A lean", "B part and trail", "C rustle"]
 
 ## Grass keeps this far (m) from the water.
 const SHORE_GAP_M := 1.0
+## Closer to the water than this (m, by WaterDistance, which is good to about a
+## metre and a half), a clump checks for water all round it.
+const PROBE_M := 4.0
 ## Physics step (s); longer frames are split so the springs stay stable.
 const STEP := 1.0 / 60.0
 ## Below this a clump counts as at rest.
@@ -60,7 +63,10 @@ static func grow(river: RiverField, look: GrassLook, rng: RandomNumberGenerator,
 	var world := Rect2(river.left, river.top, river.cols * RiverField.CELL, river.rows * RiverField.CELL)
 	if patches.is_empty():
 		return GrassField.new()
-	var dist := WaterDistance.new(river, world)
+	var beyond := 0.0
+	for g in patches:
+		beyond = maxf(beyond, g.water_reach())
+	var dist := WaterDistance.new(river, world, beyond)
 	var found: Array[Vector4] = []
 	for n in patches.size():
 		var g := patches[n]
@@ -76,7 +82,7 @@ static func grow(river: RiverField, look: GrassLook, rng: RandomNumberGenerator,
 				var k := rng.randi_range(0, maxi(kinds, 1) - 1)
 				var ph := rng.randf() * TAU
 				var d := dist.at(p)
-				if g.grows_at(p, d) and is_land(river, p) and not _earlier(patches, n, p, d):
+				if g.grows_at(p, d) and is_land(river, p, d < PROBE_M) and not _earlier(patches, n, p, d):
 					found.append(Vector4(p.x, p.y, k, ph))
 				x += cell
 			y += cell
@@ -97,7 +103,9 @@ static func _earlier(patches: Array[GrassPatch], n: int, p: Vector2, d: float) -
 ## True where grass can grow: dry, not under a rock or log, clear of the
 ## water, and not on the gravel or the cut bank at the water's edge (the same
 ## edge the stream scene paints: wider on the inside of a bend, the point bar).
-static func is_land(river: RiverField, p: Vector2) -> bool:
+## `near_water` false skips feeling around for water, for a point known to be
+## well back from it.
+static func is_land(river: RiverField, p: Vector2, near_water := true) -> bool:
 	if river.is_water(p) or river.is_solid(p):
 		return false
 	if not river.shore.is_empty():
@@ -105,6 +113,8 @@ static func is_land(river: RiverField, p: Vector2) -> bool:
 		var j := clampi(roundi((p.y - river.top) / RiverField.CELL), 0, river.rows - 1)
 		if river.shore[j * river.cols + i] < SHORE_GAP_M + 3.0 * maxf(-river.bend[j * river.cols + i], 0.0):
 			return false
+	if not near_water:
+		return true
 	for a in 8:
 		if river.is_water(p + Vector2.from_angle(a * TAU / 8.0) * SHORE_GAP_M):
 			return false
@@ -207,38 +217,77 @@ func _settle(h: float, angler: Vector2, moving: float, push: Push, look: GrassLo
 
 
 ## How far each point is from the water (m), on a 1 m grid: a two-pass chamfer
-## over the river's water mask, built once when the grass grows.
+## over the river's water mask, built once when the grass grows. A chunk of a
+## section only knows its own water, so the map also looks `beyond` (m) past the
+## chunk, where the section's channel says the river runs: land by a chunk's
+## edge can be on the bank of water in the next one.
 class WaterDistance:
 	const CELL := 1.0
+	const DIAGONAL := CELL * sqrt(2.0)
 	var _origin: Vector2
 	var _cols: int
 	var _rows: int
 	var _d := PackedFloat32Array()
 
-	func _init(river: RiverField, world: Rect2) -> void:
-		_origin = world.position
-		_cols = maxi(ceili(world.size.x / CELL), 1)
-		_rows = maxi(ceili(world.size.y / CELL), 1)
+	func _init(river: RiverField, world: Rect2, beyond := 0.0) -> void:
+		var area := world
+		if river.channel != null and beyond > 0.0:
+			area = world.grow(ceilf(beyond)).intersection(Rect2(Vector2.ZERO, river.stretch.size_m)).merge(world)
+		_origin = area.position
+		_cols = maxi(ceili(area.size.x / CELL), 1)
+		_rows = maxi(ceili(area.size.y / CELL), 1)
 		_d.resize(_cols * _rows)
+		_d.fill(INF)
+		if area != world:
+			_lay_channel(river.channel, area)
 		for j in _rows:
 			for i in _cols:
-				var water := river.is_water(_origin + (Vector2(i, j) + Vector2(0.5, 0.5)) * CELL)
-				_d[j * _cols + i] = 0.0 if water else INF
-		_sweep([Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1)], false)
-		_sweep([Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)], true)
+				var p := _origin + (Vector2(i, j) + Vector2(0.5, 0.5)) * CELL
+				if world.has_point(p):
+					_d[j * _cols + i] = 0.0 if river.is_water(p) else INF
+		_sweep()
 
-	func _sweep(steps: Array, backward: bool) -> void:
-		for jj in _rows:
-			var j := _rows - 1 - jj if backward else jj
-			for ii in _cols:
-				var i := _cols - 1 - ii if backward else ii
-				var best := _d[j * _cols + i]
-				for s: Vector2i in steps:
-					var a := i + s.x
-					var b := j + s.y
-					if a >= 0 and b >= 0 and a < _cols and b < _rows:
-						best = minf(best, _d[b * _cols + a] + CELL * Vector2(s).length())
-				_d[j * _cols + i] = best
+	## Marks the cells the channel runs through.
+	func _lay_channel(channel: RiverChannel, area: Rect2) -> void:
+		var w := channel.half_width
+		var near := area.grow(w)
+		for c in channel.points:
+			if not near.has_point(c):
+				continue
+			var at := (c - _origin) / CELL - Vector2(0.5, 0.5)
+			for j in range(maxi(ceili(at.y - w / CELL), 0), mini(floori(at.y + w / CELL), _rows - 1) + 1):
+				var half := sqrt(maxf(w * w / (CELL * CELL) - (j - at.y) * (j - at.y), 0.0))
+				for i in range(maxi(ceili(at.x - half), 0), mini(floori(at.x + half), _cols - 1) + 1):
+					_d[j * _cols + i] = 0.0
+
+	## Down and right, then up and left, each cell taking the shortest way
+	## through the neighbours already done.
+	func _sweep() -> void:
+		var last := _cols - 1
+		for idx in _d.size():
+			var i := idx % _cols
+			var best := _d[idx]
+			if i > 0:
+				best = minf(best, _d[idx - 1] + CELL)
+			if idx >= _cols:
+				best = minf(best, _d[idx - _cols] + CELL)
+				if i > 0:
+					best = minf(best, _d[idx - _cols - 1] + DIAGONAL)
+				if i < last:
+					best = minf(best, _d[idx - _cols + 1] + DIAGONAL)
+			_d[idx] = best
+		for idx in range(_d.size() - 1, -1, -1):
+			var i := idx % _cols
+			var best := _d[idx]
+			if i < last:
+				best = minf(best, _d[idx + 1] + CELL)
+			if idx < _d.size() - _cols:
+				best = minf(best, _d[idx + _cols] + CELL)
+				if i < last:
+					best = minf(best, _d[idx + _cols + 1] + DIAGONAL)
+				if i > 0:
+					best = minf(best, _d[idx + _cols - 1] + DIAGONAL)
+			_d[idx] = best
 
 	func at(p: Vector2) -> float:
 		var g := ((p - _origin) / CELL).floor()

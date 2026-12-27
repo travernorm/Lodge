@@ -14,6 +14,7 @@ var _river := RiverField.new()
 func _initialize() -> void:
 	_river.build_stretch(_stretch)
 	_test_grows_on_land()
+	_test_chunks_match_whole()
 	_test_seeded()
 	_test_lean()
 	_test_trail()
@@ -93,6 +94,43 @@ func _test_grows_on_land() -> void:
 					land += 1
 					grassy += 1 if _clump_near(f, p, 1.2) else 0
 		_check(land > 0 and grassy > land * 0.9, "bank: the bank is mostly grass (%d of %d sample points)" % [grassy, land])
+
+
+## A section grows its grass a chunk at a time (REQ-0014). Land by a chunk's
+## edge can be on the bank of water in the next chunk, so each chunk has to
+## agree with the whole river about where the bank grass reaches.
+func _test_chunks_match_whole() -> void:
+	var bank := 0.0
+	for feat in _stretch.features:
+		if feat is GrassBank:
+			bank = maxf(bank, feat.water_reach())
+	var section := SectionField.new()
+	section.setup(_stretch)
+	var whole := GrassField.WaterDistance.new(_river, _river.bounds())
+	var land := 0
+	var differ := 0
+	var bare := 0
+	var count := section.key_count()
+	for ky in count.y:
+		for kx in count.x:
+			var key := Vector2i(kx, ky)
+			var own := section.chunk_rect(key)
+			var part := section.chunk(key)
+			var dist := GrassField.WaterDistance.new(part, part.bounds(), bank)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash([7, key])
+			var f := GrassField.grow(part, _look, rng, 3, own)
+			for y in range(int(own.position.y) + 1, int(own.end.y), 2):
+				for x in range(int(own.position.x) + 1, int(own.end.x), 2):
+					var p := Vector2(x, y)
+					if not GrassField.is_land(_river, p) or whole.at(p) > bank - 1.0:
+						continue
+					land += 1
+					differ += 1 if dist.at(p) > bank else 0
+					bare += 0 if _clump_near(f, p, 1.5) else 1
+	_check(land > 500, "chunks: there is bank to compare (%d sample points)" % land)
+	_check(differ <= land * 0.005, "chunks: every chunk knows how far the river is, whichever chunk it runs in (%d differ)" % differ)
+	_check(bare <= land * 0.005, "chunks: no bare squares in the bank grass at chunk edges (%d of %d bare)" % [bare, land])
 
 
 func _clump_near(f: GrassField, p: Vector2, r: float) -> bool:
