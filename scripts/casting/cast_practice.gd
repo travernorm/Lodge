@@ -254,11 +254,11 @@ func _draw_stroke_log() -> void:
 			"seconds": model.stroke_progress() * model.phase_ideal, "ideal": model.phase_ideal, "quality": -1.0})
 	if rows.size() > LOG_ROWS:
 		rows = rows.slice(rows.size() - LOG_ROWS)
-	var origin := Vector2(_stream.VIEW.x - 104, 48)
+	var title := "strokes  falses %d  line %.1f m" % [model.false_casts, model.line_out]
+	var origin := Vector2(_stream.VIEW.x - log_width(title), 48)
 	var height := 12 + rows.size() * 7
-	_hud.draw_rect(Rect2(origin - Vector2(2, 2), Vector2(102, height)), COL_PANEL)
-	_hud.draw_string(font, origin + Vector2(0, 7), "strokes  falses %d  line %.1f m" % [model.false_casts, model.line_out],
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_DIM)
+	_hud.draw_rect(Rect2(origin - Vector2(2, 2), Vector2(_stream.VIEW.x - origin.x, height)), COL_PANEL)
+	_hud.draw_string(font, origin + Vector2(0, 7), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_DIM)
 	for i in rows.size():
 		var s := rows[i]
 		var y := origin.y + 11 + i * 7
@@ -270,6 +270,12 @@ func _draw_stroke_log() -> void:
 		_hud.draw_rect(bar, col)
 		var ix := origin.x + 7 + minf(s.ideal * BAR_SCALE, 90.0)
 		_hud.draw_line(Vector2(ix, y - 1), Vector2(ix, y + 5), COL_IDEAL, 1.0)
+
+
+## How far in from the right edge the stroke log starts (px): room for its bars
+## and for its title, however long the line.
+static func log_width(title: String) -> float:
+	return maxf(104.0, ceilf(ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) + 4.0)
 
 
 func _draw_results() -> void:

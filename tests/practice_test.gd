@@ -37,6 +37,9 @@ func _run() -> void:
 		turns += 1
 	await process_frame
 	_check(_practice.TARGETS[_practice.target_index] == "Short", "back on the short rod, a waiting Long becomes a Short")
+	var title := "strokes  falses 12  line 16.5 m"
+	var wide := ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	_check(_practice.log_width(title) >= wide and _practice.log_width("") >= 104.0, "the stroke log has room for its title and its bars")
 	_main.queue_free()
 	await process_frame
 	if _failures == 0:
