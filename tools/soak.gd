@@ -29,6 +29,7 @@ var _fishing: Node
 var _last_fish_pos := Vector2.INF
 var _last_feet := Vector2.INF
 var _untended := 0  # frames a fish has held the fly with no drift
+var _apart := 0  # frames the fishing node and the cast have disagreed
 
 
 func _initialize() -> void:
@@ -211,8 +212,11 @@ func _check_frame(delta: float) -> void:
 	_check(_fishing.phase != _fishing.Phase.FIGHT or (_fishing.hooked != null and _fishing.fight != null), "a fight without a fish")
 	_check(_fishing.phase == _fishing.Phase.FIGHT or _fishing.hooked == null, "a hooked fish without a fight")
 	var state: int = _cast.model.state
-	_check(_fishing.phase == _fishing.Phase.NONE or state == CastModel.State.LANDED or _fishing.phase == _fishing.Phase.DRIFT,
-		"fishing (phase %d) while the cast is %s" % [_fishing.phase, CastModel.State.keys()[state]])
+	# The cast can change just after the fishing node has had its turn, so they
+	# may disagree for a frame. Any longer and something is stuck.
+	var agree: bool = _fishing.phase == _fishing.Phase.NONE or state == CastModel.State.LANDED
+	_apart = 0 if agree else _apart + 1
+	_check(_apart < 3, "fishing (phase %d) while the cast is %s" % [_fishing.phase, CastModel.State.keys()[state]])
 	_check(_fishing.phase != _fishing.Phase.FIGHT or state == CastModel.State.LANDED,
 		"fighting a fish with the line reeled in")
 	_check(_cast.fly_pos.is_finite() and _fishing.drift.fly.is_finite() and _fishing.drift.belly.is_finite(), "a position that isn't a number")
