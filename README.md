@@ -150,6 +150,7 @@ scripts/debug_overlay.gd    Bumper timeline, stick readouts, rumble test
 tools/setup_input_map.gd    Source of truth for the input map (regenerates project.godot)
 tools/capture_screenshot.gd Plays a scripted catch and saves screenshots
 tools/demo_upper_fall.gd    Plays a catch from the far bank of the Upper Fall, for the nightly video
+tools/demo_walk_down.gd     Walks from the Upper Fall into the Lower Fall in the rain, for the nightly video
 tools/soak.gd               Plays by itself with random input and reports anything that breaks
 tools/capture_weather.gd    Saves a screenshot of a chosen weather, time of day and lightning
 tools/make_weather_sprites.py Writes the rain, snow and splash sheets in assets/weather/
