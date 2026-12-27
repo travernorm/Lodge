@@ -10,6 +10,10 @@
 #   tools/run_tests.sh                  # all tests
 #   tools/run_tests.sh playthrough      # only tests whose name contains "playthrough"
 #   JOBS=4 tools/run_tests.sh           # the same tests, four at a time
+#   FAST=1 tools/run_tests.sh           # the same tests, with game time running as
+#                                       # fast as the computer can, at a steady 60 fps
+# Use FAST and JOBS together while working (under a minute), and the plain run
+# before the last commit: only that one plays at real speed, as CI does.
 # Godot is found from $GODOT, then `godot` on PATH, then the macOS app.
 #   GODOT=/path/to/Godot tools/run_tests.sh
 
@@ -30,6 +34,8 @@ fi
 
 FILTER="${1:-}"
 JOBS="${JOBS:-1}"
+PACE_ARGS=""
+[ -z "${FAST:-}" ] || PACE_ARGS="--fixed-fps 60"
 ERROR_PATTERN='SCRIPT ERROR|Parse Error|^ERROR:|^USER ERROR:'
 TIMEOUT_SECS=300
 LOG_DIR="$(mktemp -d)"
@@ -73,7 +79,7 @@ run_one() {
 	local test="$1" name log code
 	name="$(basename "$test" .gd)"
 	log="$LOG_DIR/$name.log"
-	run_godot --script "res://$test" >"$log" 2>&1
+	run_godot $PACE_ARGS --script "res://$test" >"$log" 2>&1
 	code=$?
 	{
 		echo "== $name"
@@ -88,7 +94,7 @@ run_one() {
 	} >"$LOG_DIR/$name.out"
 	cat "$LOG_DIR/$name.out"
 }
-export GODOT ERROR_PATTERN TIMEOUT_SECS LOG_DIR
+export PACE_ARGS GODOT ERROR_PATTERN TIMEOUT_SECS LOG_DIR
 export -f run_godot run_one
 
 tests=()

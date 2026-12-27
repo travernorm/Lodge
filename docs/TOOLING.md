@@ -242,6 +242,7 @@ Open the debug overlay with View (Create on a PS5 pad). Use it to check that the
 
 - GitHub Actions runs all of them on every pull request (`.github/workflows/godot-check.yml`).
 - `JOBS=4 tools/run_tests.sh` runs the same tests four at a time.
+- `FAST=1 tools/run_tests.sh` runs the same tests with game time going as fast as the computer can (Godot's `--fixed-fps 60`). With `JOBS=8` the lot takes under half a minute, so use both while working. Do the plain run before the last commit: it plays at real speed, as CI does.
 - `tools/soak.gd` plays by itself with random input and checks things that must always hold (fish in the water, nothing jumps, no fight without a fish): `godot --headless --fixed-fps 60 --path . --script res://tools/soak.gd -- <seed> <game minutes>`.
 - `tools/capture_screenshot.gd` plays a scripted cast and saves screenshots. It needs a display; on a headless Linux machine, wrap it in `xvfb-run`.
 
