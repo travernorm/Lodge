@@ -20,17 +20,27 @@ const COL_TENSION_DANGER := Color("e8553a")
 const COL_STAMINA := Color("6ec3e0")
 
 
-## Catch log, bottom right: how many landed, and how many of the species in
-## `fish` when there's more than one.
-static func draw_log(ci: CanvasItem, view: Vector2, caught: int, species: int, fish: Array[Fish]) -> void:
-	var seen := {}
-	for f in fish:
-		seen[f.species.id] = true
-	var of_species := seen.size()
+## How many species are in `catches`, and how many there are to catch: every
+## species in the stretch's spawn table, plus any caught somewhere else.
+static func species_tally(catches: Array[Dictionary], stretch: Stretch) -> Vector2i:
+	var known := {}
+	for c in catches:
+		known[c.species.id] = true
+	var caught := known.size()
+	for entry in (stretch.spawn if stretch != null else []):
+		if entry != null and entry.species != null:
+			known[entry.species.id] = true
+	return Vector2i(caught, known.size())
+
+
+## Catch log, bottom right: how many landed, and how many of the river's
+## species when there's more than one.
+static func draw_log(ci: CanvasItem, view: Vector2, catches: Array[Dictionary], stretch: Stretch) -> void:
+	var species := species_tally(catches, stretch)
 	var font := ThemeDB.fallback_font
-	var log_text := "%d caught" % caught
-	if of_species > 1:
-		log_text += "  %d/%d species" % [species, of_species]
+	var log_text := "%d caught" % catches.size()
+	if species.y > 1:
+		log_text += "  %d/%d species" % [species.x, species.y]
 	var w := font.get_string_size(log_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 	var log_box := Rect2(view.x - w - 10, view.y - 17, w + 6, 13)
 	ci.draw_rect(log_box, COL_PANEL)

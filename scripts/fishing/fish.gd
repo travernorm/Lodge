@@ -105,7 +105,7 @@ static func from_plan(plan: FishPlan, rng: RandomNumberGenerator) -> Fish:
 
 
 ## Back on its lie, holding. A planned fish keeps its lie and length; any
-## other picks a new lie in its habitat, as a new fish. in its habitat, as a new fish.
+## other picks a new lie in its habitat, as a new fish.
 func respawn() -> void:
 	if planned:
 		_hold()

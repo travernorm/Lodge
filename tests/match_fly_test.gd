@@ -115,6 +115,8 @@ func _test_tie_on_text() -> void:
 	_check(_adams.kinds_text() == "mayfly", "fly: the Adams ties on as a mayfly (%s)" % _adams.kinds_text())
 	_check(_caddis.kinds_text() == "caddis", "fly: the Caddis ties on as a caddis")
 	_check(_wulff.kinds_text() == "attractor", "fly: the Wulff ties on as an attractor")
+	_check(_caddis.name_with_article() == "an Elk Hair Caddis" and _wulff.name_with_article() == "a Royal Wulff",
+		"fly: the catch card says %s and %s" % [_caddis.name_with_article(), _wulff.name_with_article()])
 
 
 ## No dice in the match: the same pass gives the same odds every time.

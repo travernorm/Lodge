@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_rng.seed = 11
 	_test_landed_fish_stays_out()
 	_test_broken_off_fish_comes_back()
+	_test_species_tally()
 	_finish.call_deferred()
 
 
@@ -51,6 +52,24 @@ func _test_broken_off_fish_comes_back() -> void:
 	for i in roundi((Fish.GONE_TIME + 0.5) / DT):
 		f.update(DT, f.lie, false)
 	_check(f.state == Fish.State.HOLDING and f.is_present(), "broke off: a trout takes the lie again")
+
+
+## The HUD's species count is out of what lives in the section, whichever fish
+## happen to be in reach, and never reads "3/2".
+func _test_species_tally() -> void:
+	var upper: Stretch = load("res://data/stretches/fall_river_upper_fall.tres")
+	var living := {}
+	for entry in upper.spawn:
+		living[entry.species.id] = true
+	var none: Array[Dictionary] = []
+	_check(FishingHud.species_tally(none, upper) == Vector2i(0, living.size()), "tally: 0 of the %d species that live here" % living.size())
+	var two: Array[Dictionary] = [{"species": _redband}, {"species": _redband}]
+	_check(FishingHud.species_tally(two, upper) == Vector2i(1, living.size()), "tally: two redbands are one species")
+	var stranger := _redband.duplicate() as FishSpecies
+	stranger.id = &"stranger"
+	two.append({"species": stranger})
+	_check(FishingHud.species_tally(two, upper) == Vector2i(2, living.size() + 1), "tally: one caught elsewhere counts on both sides")
+	_check(FishingHud.species_tally(none, null) == Vector2i.ZERO, "tally: no stretch, nothing to count")
 
 
 ## The generated fish (REQ-0007) each hold their own lie, and one that breaks

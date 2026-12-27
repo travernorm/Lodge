@@ -174,13 +174,6 @@ func line_target() -> Vector2:
 	return WorldScale.vec_to_px(drift.fly) if phase == Phase.DRIFT else _cast.fly_pos
 
 
-func species_caught() -> int:
-	var seen := {}
-	for c in catches:
-		seen[c.species.id] = true
-	return seen.size()
-
-
 func debug_lines() -> PackedStringArray:
 	var lines := PackedStringArray()
 	match phase:
@@ -451,7 +444,7 @@ func _land_fish() -> void:
 		caught_log.mark(_generator.stretch, hooked.lie, day_seed)
 	_card_lines = PackedStringArray([
 		hooked.species.display_name,
-		"%.1f in  on a %s" % [hooked.length_in, current_fly().display_name],
+		"%.1f in  on %s" % [hooked.length_in, current_fly().name_with_article()],
 		hooked.species.description,
 	])
 	_card_at = _time
@@ -499,7 +492,7 @@ func _draw() -> void:
 func _draw_hud() -> void:
 	var view: Vector2 = _stream.VIEW
 	_box_view.show_box(tackle, view)  # fly box, bottom left
-	FishingHud.draw_log(_hud, view, catches.size(), species_caught(), fish)
+	FishingHud.draw_log(_hud, view, catches, _generator.stretch if _generator else null)
 	if phase == Phase.FIGHT:
 		FishingHud.draw_fight_meter(_hud, view, fight)
 	else:
