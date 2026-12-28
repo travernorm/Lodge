@@ -43,7 +43,7 @@ Simulated tonight with the game's own fish generator: 400 generated days on the 
 
 Fish come back to the same good spots day after day, so resting just the spot is already enough to notice. Anything wider empties the river. These are the most a player could take: nobody lands every fish.
 
-A rod at about $90 would be 5 to 10 perfect days, so perhaps two or three weeks of real ones.
+**Update, 2026-12-28.** A bot now plays whole 18-minute days with human timing (`tools/play_day.gd`). Keeping its best two fish earned about $10 a day over 15 spring days with steady hands, and about the same with a beginner's. So a rod at about $90 is 9 or 10 days, close to three hours of play.
 
 ## Out of scope
 
@@ -94,5 +94,5 @@ None. A creel or a tin picture would be nice on the day's page later.
 2. **Two a day?** Recommended: yes. It makes you choose which two.
 3. **How long does a spot rest?** Recommended: five days, and only the spot itself (see the table).
 4. **Sold by itself when you sleep, or carried to the store?** Recommended: by itself for now. Once there's a store to walk into, you hand the fish over there.
-5. **What's the money for?** Recommended: draft the general store next and build the two back to back, because a tin you can't spend from is only another score. Today you start with every rod and fly. With a store you'd start with Dad's glass rod and a few of Dad's flies, and buy the rest.
+5. **What's the money for?** Recommended: draft the general store next and build the two back to back, because a tin you can't spend from is only another score. Today you start with every rod and fly. With a store you'd start with Dad's glass rod and a few of Dad's flies, and buy the rest. (2026-12-28: today the rest are hardly better than what you start with, so [REQ-0021](REQ-0021-match-the-hatch.md) should come before the store.)
 6. **When?** Recommended: after REQ-0016 to REQ-0019. It needs the day's page, the save and the catch records.
