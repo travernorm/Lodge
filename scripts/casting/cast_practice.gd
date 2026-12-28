@@ -86,7 +86,9 @@ func set_active(on: bool) -> void:
 	_landed_at = -1.0
 	if _fishing != null:
 		_fishing.enabled = not on
-	if on:
+	if on and not is_showing():
+		_cast.show_message("Practice starts once the fish is in.", 0.5)
+	elif on:
 		_cast.show_message("Practice: hit the %s target. Tab/R3 switches rules." % TARGETS[target_index], 1.0)
 	else:
 		_cast.show_message("Practice off. Fish are biting again.", 1.0)
@@ -173,15 +175,21 @@ func _add_result(line: String) -> void:
 
 # --- Drawing ---------------------------------------------------------------
 
+## The target, ruler and panel wait until a hooked fish is in: they would cover
+## the fight's tension bar.
+func is_showing() -> bool:
+	return active and (_fishing == null or _fishing.can_pick_up())
+
+
 func _draw() -> void:
-	if not active:
+	if not is_showing():
 		return
 	_draw_ruler()
 	_draw_target()
 
 
 func _draw_hud() -> void:
-	if active:
+	if is_showing():
 		_draw_header()
 		_draw_stroke_log()
 		_draw_results()

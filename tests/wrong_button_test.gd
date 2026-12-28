@@ -40,6 +40,7 @@ func _run() -> void:
 	_practice = _main.get_node(^"Practice")
 	_fishing.stock(null, 7)
 	await _test_mid_fight()
+	await _test_practice_waits_for_the_fish()
 	await _test_reel_in_mid_take()
 	await _test_leaving_practice()
 	_main.queue_free()
@@ -78,6 +79,24 @@ func _test_mid_fight() -> void:
 		"fight: the rules, the rod and the fly stay the same")
 	_check(not _practice.active and _fishing.enabled, "fight: practice is back off")
 	_fishing._end_fight("", 0.0)
+	_fishing.fish.erase(trout)
+	await _wait(0.3)
+
+
+## Practice switched on with a fish on: its panel waits, so the tension bar stays
+## readable, and comes up once the fish is in.
+func _test_practice_waits_for_the_fish() -> void:
+	await _cast_once()
+	var trout := _trout_at_the_fly()
+	trout.state = Fish.State.HOOKED
+	_fishing._start_fight(trout)
+	await _tap(&"practice_mode")
+	_check(_practice.active and not _practice.is_showing(), "fight: the practice panel waits")
+	_check(not String(_cast._feedback).contains("target"), "fight: and it doesn't ask for a target (%s)" % _cast._feedback)
+	_fishing._end_fight("", 0.0)
+	_check(_practice.is_showing(), "fight over: the practice panel comes up")
+	await _tap(&"practice_mode")
+	_check(not _practice.is_showing(), "practice off: the panel goes")
 	_fishing.fish.erase(trout)
 	await _wait(0.3)
 
