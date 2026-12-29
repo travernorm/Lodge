@@ -214,7 +214,7 @@ The design is in [FISH_LOGIC.md](FISH_LOGIC.md): generation (per season or visit
 ### 3.7 Hook set and fight
 
 * **Hook set (planned, step C):** `HookSetModel`, tiny and pure: opens a window on a take, returns `HOOKED`, `TOO_EARLY` or `TOO_LATE`.
-* **Fight:** `FightModel` fits. It works as the angler sees it, facing the water (up is straight across), so a fight is the same from either bank; the fishing node turns the stick and the fish's angle to and from the screen. A fish longer than the rod's `rated_length_in` multiplies the fight's tension (`FightModel.load_for()`, REQ-0005). Its glue (fish position, rumble, bursts, the meter) is in `fishing_controller.gd`; it moves to the session and views in steps A and B.
+* **Fight:** `FightModel` fits. It works as the angler sees it, facing the water (up is straight across), so a fight is the same from either bank; the fishing node turns the stick and the fish's angle to and from the screen. The node also tells it what's water: a fish pulled in stops at the water's edge, runs along the bank from there, and is landed there once it's tired. A fish longer than the rod's `rated_length_in` multiplies the fight's tension (`FightModel.load_for()`, REQ-0005). Its glue (fish position, rumble, bursts, the meter) is in `fishing_controller.gd`; it moves to the session and views in steps A and B.
 
 ### 3.8 Catch journal
 

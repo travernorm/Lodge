@@ -524,6 +524,6 @@ func _draw_fly(p: Vector2) -> void:
 func _draw_fight(tip: Vector2) -> void:
 	var fish_px := WorldScale.vec_to_px(hooked.pos)
 	var mid := (tip + fish_px) * 0.5
-	var sag := (1.0 - fight.tension) * 10.0
+	var sag := (1.0 - fight.tension) * minf(10.0, tip.distance_to(fish_px) * 0.2)
 	LineView.curve(self, tip, mid + Vector2(0, sag), fish_px, LineView.tension_colour(fight.tension))
 	FishView.hooked(self, fish_px, fight.heading() + _facing(), hooked.species.color)
