@@ -62,7 +62,7 @@ Music, footsteps, birds and insects, wind in the grass, sounds for menus or prac
 
 ## Architecture
 
-- **One list of moments (R6).** The casting and fishing nodes call `Controls.rumble()` in ten places with bare numbers. Each becomes one signal, `moment(kind, at, strength)`, with an enum. Rumble and sound both listen, so a moment can't have one and miss the other, and the two big files don't grow.
+- **One list of moments (R6).** The casting and fishing nodes call `Controls.rumble()` in eleven places with bare numbers. Each becomes one signal, `moment(kind, at, strength)`, with an enum. Rumble and sound both listen, so a moment can't have one and miss the other, and the two big files don't grow.
 - **`RiverSound` is a view (layer 4).** It reads the river and hears signals. Nothing in the game waits for a sound, and the game plays the same without it.
 - **Sounds are data.** A `SoundSet` in `data/sound_sets/` says which clips, how loud and how much the pitch wanders for each moment. Swapping a clip is a drag in the inspector.
 - **The mix is a pure function** from water speed to loudness, so it has a unit test.
