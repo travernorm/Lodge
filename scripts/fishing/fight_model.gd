@@ -42,6 +42,8 @@ var angle := -PI / 2.0
 var running := true
 ## -1 running to the angler's left, 1 to their right.
 var run_dir := 1.0
+## Pulled in as far as the water goes: the bank is between it and the rod.
+var at_bank := false
 ## Tension multiplier from a fish too big for the rod; 1 within its rating.
 var rod_load := 1.0
 
@@ -83,7 +85,7 @@ func heading() -> float:
 
 
 ## `can_swim`, when given, takes an angle and a distance and says whether that
-## is water: a run stops at the bank or a boulder instead of going through it.
+## is water: the fish stays in it, and can be landed at the water's edge.
 func update(dt: float, stick: Vector2, can_swim := Callable()) -> Result:
 	var was_angle := angle
 	var was_distance := distance
@@ -109,10 +111,9 @@ func update(dt: float, stick: Vector2, can_swim := Callable()) -> Result:
 		# A fish hooked past the end of the swing isn't snapped back to it: it
 		# just can't run any further that way.
 		angle = clampf(angle + run_dir * e * 0.6 * dt, minf(angle, RUN_LEFT), maxf(angle, RUN_RIGHT))
+	at_bank = false
 	if can_swim.is_valid() and not can_swim.call(angle, distance):
-		angle = was_angle
-		if distance > was_distance and can_swim.call(angle, was_distance) and not can_swim.call(angle, distance):
-			distance = was_distance
+		_keep_in_water(was_angle, was_distance, e * RUN_SPEED * dt, can_swim)
 
 	_over = _over + dt if tension >= 0.999 else 0.0
 	if _over >= SNAP_HOLD or distance > MAX_DISTANCE:
@@ -120,6 +121,35 @@ func update(dt: float, stick: Vector2, can_swim := Callable()) -> Result:
 	_slack = _slack + dt if tension < SLACK_LEVEL else 0.0
 	if _slack >= SLACK_TIME:
 		return Result.THREW_HOOK
-	if distance <= LAND_DISTANCE and stamina <= LAND_STAMINA:
+	if (distance <= LAND_DISTANCE or at_bank) and stamina <= LAND_STAMINA:
 		return Result.LANDED
 	return Result.FIGHTING
+
+
+## Its last move would leave the water. A run along the bank slides out round
+## it, by `slide` (m) at most; one that can't get by turns round if there's water
+## the other way, or stops. Pulled in, it comes as far as the water's edge and is
+## held there. A boulder on the way in doesn't hold it: it comes round.
+func _keep_in_water(was_angle: float, was_distance: float, slide: float, can_swim: Callable) -> void:
+	var out := maxf(distance, was_distance) + slide
+	if angle != was_angle and can_swim.call(angle, out):
+		distance = out
+		return
+	if angle != was_angle and can_swim.call(2.0 * was_angle - angle, out):
+		run_dir = -run_dir
+	angle = was_angle
+	if can_swim.call(angle, distance) or not can_swim.call(angle, was_distance):
+		return
+	at_bank = distance < was_distance and not _water_nearer(can_swim)
+	if at_bank or distance > was_distance:
+		distance = was_distance
+
+
+## Whether there is any water between the fish and the rod.
+func _water_nearer(can_swim: Callable) -> bool:
+	var d := distance
+	while d > 0.0:
+		if can_swim.call(angle, d):
+			return true
+		d -= 0.5
+	return can_swim.call(angle, 0.0)

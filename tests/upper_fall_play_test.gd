@@ -15,6 +15,7 @@ var _fishing: Node
 
 func _initialize() -> void:
 	_test_model()
+	_test_at_the_bank()
 	_run.call_deferred()
 
 
@@ -44,6 +45,46 @@ func _test_model() -> void:
 	var with_run := _stamina_after(redband, 0.6)
 	var against := _stamina_after(redband, -0.6)
 	_check(against < with_run, "model: side pressure against the run tires it more (%.3f < %.3f)" % [against, with_run])
+
+
+## Water from 3 m past the rod outward, along a straight bank. Hauled in, the
+## fish comes to the edge and is held there: the line never runs on over the
+## land without it, so its next run shows at once, along the bank. It's landed
+## there when it's tired. A boulder on the way in doesn't count as the bank.
+func _test_at_the_bank() -> void:
+	var redband: FishSpecies = load("res://data/fish/redband.tres")
+	var water := func(angle: float, out: float) -> bool: return -sin(angle) * out >= 3.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var f := FightModel.new(redband, 6.0, -PI / 2.0, rng)
+	var ashore := 0
+	var still := 0.0
+	var longest_still := 0.0
+	var reached := INF
+	var result := FightModel.Result.FIGHTING
+	for i in 60 * 40:
+		var was := Vector2(f.angle, f.distance)
+		result = f.update(1.0 / 60.0, Vector2(0, -0.55 if f.running else -0.95), water)
+		if result != FightModel.Result.FIGHTING:
+			break
+		ashore += 0 if water.call(f.angle, f.distance) else 1
+		reached = minf(reached, -sin(f.angle) * f.distance)
+		still = still + 1.0 / 60.0 if f.running and Vector2(f.angle, f.distance).is_equal_approx(was) else 0.0
+		longest_still = maxf(longest_still, still)
+	_check(ashore == 0 and reached < 3.2, "bank: hauled in, it stops at the water's edge (%.2f m out, %d frames ashore)" % [reached, ashore])
+	_check(longest_still < 0.1, "bank: a run from the edge shows at once (still for %.2f s)" % longest_still)
+	_check(result == FightModel.Result.LANDED and f.at_bank and f.distance > FightModel.LAND_DISTANCE,
+		"bank: tired out, it's landed at the edge (%s)" % FightModel.Result.keys()[result])
+
+	var past_rock := func(_angle: float, out: float) -> bool: return out > 5.0 or out < 4.0
+	f = FightModel.new(redband, 6.0, -PI / 2.0, rng)
+	f.running = false
+	f._phase_timer = 60.0
+	f.stamina = 0.1
+	var held := false
+	while f.update(1.0 / 60.0, Vector2(0, -0.6), past_rock) == FightModel.Result.FIGHTING:
+		held = held or f.at_bank
+	_check(not held and f.distance <= FightModel.LAND_DISTANCE, "bank: a boulder on the way in doesn't hold it (landed at %.2f m)" % f.distance)
 
 
 ## Stamina left after half a second of pressure pushed `side` along the run.
@@ -127,7 +168,7 @@ func _fish_from(side: float) -> void:
 			behind += 1
 	_stick(Vector2.ZERO)
 	_check(_fishing.catches.size() == caught + 1, "%s: the fight ends in a catch" % bank)
-	_check(longest_stuck < 1.0, "%s: the fish moves as it fights (stuck %.2f s at most)" % [bank, longest_stuck])
+	_check(longest_stuck < 0.25, "%s: the fish moves as it fights (stuck %.2f s at most)" % [bank, longest_stuck])
 	_check(biggest_step < 0.5, "%s: and never jumps (%.2f m past its speed)" % [bank, biggest_step])
 	_check(behind == 0, "%s: and stays in front of him (%d frames behind)" % [bank, behind])
 	_fishing.fish.erase(trout)
