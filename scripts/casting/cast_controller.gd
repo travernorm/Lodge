@@ -229,7 +229,7 @@ func _on_landed(presentation: String, quality: float) -> void:
 	_rings.append(Vector3(fly_pos.x, fly_pos.y, _time))
 	if not _stream.is_water(fly_pos):
 		_snagged = true
-		show_message("Snagged. Press B to reel in.", 0.0)
+		show_message("Snagged. Reel in: B / Circle / Backspace.", 0.0)
 		Controls.rumble(0.4, 0.0, 0.12)
 		return
 	show_message("%s landing. %d px out." % [presentation, roundi(fly_pos.distance_to(_stream.rod_tip()))], quality)

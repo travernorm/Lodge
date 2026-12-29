@@ -102,7 +102,7 @@ func select_rules(index: int) -> bool:
 	if active and _cast.model.state == CastModel.State.LANDED:
 		_cast.model.reel_in()
 	elif _cast.model.state != CastModel.State.IDLE:
-		_cast.show_message("Reel in first (Circle / Backspace) to switch rules.", 0.5)
+		_cast.show_message("Reel in first (B / Circle / Backspace) to switch rules.", 0.5)
 		return false
 	_rules_index = posmod(index, chassis.size())
 	_cast.rules = chassis[_rules_index]

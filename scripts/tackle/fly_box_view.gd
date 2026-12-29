@@ -43,7 +43,7 @@ func _draw() -> void:
 	draw_rect(box, COL_PANEL)
 	draw_string(font, box.position + Vector2(3, 10), fly_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_TEXT)
 	if _tackle.rod() != null:
-		var rod_text := "%s  (Y fly, L2 rod)" % _tackle.rod().display_name
+		var rod_text := "%s  (Y/F fly, L2/R rod)" % _tackle.rod().display_name
 		var rod_w := font.get_string_size(rod_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		draw_rect(Rect2(icon.position + Vector2(0, -14), Vector2(rod_w + 6.0, 13)), COL_PANEL)
 		draw_string(font, icon.position + Vector2(3, -4), rod_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_DIM)

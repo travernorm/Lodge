@@ -43,6 +43,7 @@ func _run() -> void:
 	await _test_practice_waits_for_the_fish()
 	await _test_reel_in_mid_take()
 	await _test_leaving_practice()
+	await _test_hints_name_your_button()
 	_main.queue_free()
 	await process_frame
 	if _failures == 0:
@@ -136,6 +137,41 @@ func _test_leaving_practice() -> void:
 		"practice: on and off again leaves a real drift alone")
 	_cast.reel_in_line("")
 	await _wait(0.2)
+
+
+## A hint that names a button names it for whatever you're holding: the pad's
+## name and the key. "Press B" is no help on a keyboard, where B does nothing.
+## Until the hints follow the device (REQ-0016), each one lists them, and fits.
+func _test_hints_name_your_button() -> void:
+	await _cast_once()
+	for action: StringName in [&"change_fly", &"change_rod", &"cycle_rules"]:
+		await _tap(action)
+		_check_hint("%s with line out" % action, ["B", "Circle", "Backspace"])
+	var trout := _trout_at_the_fly()
+	trout.state = Fish.State.HOOKED
+	_fishing._start_fight(trout)
+	_check_hint("fish on", ["A", "Cross", "Space"])
+	_fishing._end_fight("", 0.0)
+	_fishing.fish.erase(trout)
+	await _wait(0.3)
+	_cast._flight_to = _main.angler_pos  # a cast that comes down on the bank
+	_cast._on_landed("Fair", 0.8)
+	_check_hint("snagged", ["B", "Circle", "Backspace"])
+	for i in _fishing.tackle.rods.size():
+		_fishing.tackle.next_rod()
+		if not _fishing.can_cast():
+			await _tap(&"cast_back")
+			_check_hint("no fly for the %s" % _fishing.tackle.rod().display_name, ["L2", "R"])
+
+
+## The coaching line has every one of `names` as a word of its own, and fits on
+## the screen inside its box.
+func _check_hint(when: String, names: Array) -> void:
+	var text: String = _cast._feedback
+	var words := text.replace(".", " ").replace("(", " ").replace(")", " ").split(" ", false)
+	_check(names.all(func(n: String) -> bool: return words.has(n)), "hint, %s: names %s (%s)" % [when, ", ".join(names), text])
+	var wide := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 6.0
+	_check(wide <= _main.VIEW.x, "hint, %s: fits (%d px)" % [when, wide])
 
 
 func _trout_at_the_fly() -> Fish:

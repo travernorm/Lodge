@@ -202,7 +202,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed(Controls.CHANGE_ROD):
 		_change_tackle(true)
 	if Input.is_action_just_pressed(Controls.CAST_BACK) and not can_cast():
-		_cast.show_message("No fly in the box suits the %s. Change rod (L2)." % tackle.rod().display_name, 0.3)
+		_cast.show_message("No fly in the box suits the %s. Change rod (L2 / R)." % tackle.rod().display_name, 0.3)
 
 	match phase:
 		Phase.DRIFT:
@@ -226,7 +226,7 @@ func _process(delta: float) -> void:
 ## Y cycles flies and L2 rods (Tackle), only while the line is reeled in.
 func _change_tackle(rod: bool) -> void:
 	if _cast.model.state != CastModel.State.IDLE:
-		var first := "Land the fish" if phase == Phase.FIGHT else "Reel in first (B)"
+		var first := "Land the fish" if phase == Phase.FIGHT else "Reel in first (B / Circle / Backspace)"
 		_cast.show_message("%s to change %s." % [first, "rods" if rod else "flies"], 0.5)
 		return
 	var text := tackle.cycle_rod() if rod else tackle.cycle_fly()
@@ -383,7 +383,7 @@ func _start_fight(f: Fish) -> void:
 	if rod_load > 1.0:
 		_cast.show_message("Fish on! A lot of fish for a %d-weight. Go easy." % tackle.rod().weight, 0.3)
 	else:
-		_cast.show_message("Fish on! Hold Space or push the stick to pull.", 1.0)
+		_cast.show_message("Fish on! Hold A / Cross / Space or push the stick.", 1.0)
 	Controls.rumble(0.3, 0.8, 0.25)
 
 
