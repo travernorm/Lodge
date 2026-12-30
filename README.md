@@ -151,6 +151,7 @@ tools/setup_input_map.gd    Source of truth for the input map (regenerates proje
 tools/capture_screenshot.gd Plays a scripted catch and saves screenshots
 tools/demo_upper_fall.gd    Plays a catch from the far bank of the Upper Fall, for the nightly video
 tools/demo_walk_down.gd     Walks from the Upper Fall into the Lower Fall in the rain, for the nightly video
+tools/demo_cast_hints.gd    Fumbles a cast two ways, then casts, to show the hints, for the nightly video
 tools/demo_sound_mockup.gd  Plays a catch with stand-in sounds, to judge REQ-0022 (none are in the game)
 tools/first_cast.gd         Shows what a newcomer sees: the reply to each first press, and how their casts land
 tools/soak.gd               Plays by itself with random input and reports anything that breaks
