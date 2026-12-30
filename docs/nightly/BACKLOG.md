@@ -14,7 +14,8 @@ Traver owns this file. The nightly loop (docs/NIGHTLY.md) builds only what's und
 
 - [REQ-0021](../requirements/REQ-0021-match-the-hatch.md): match the hatch, so the right fly changes with what's coming off. Drafted 2026-12-28; needs nothing else first.
 - [REQ-0022](../requirements/REQ-0022-sound.md): the sound of the river, with a mockup to listen to. Drafted 2026-12-29; needs nothing else first, but it needs recordings.
-- Slow the Upper Fall's water to the speed the game was tuned at. It runs 1.5 times too fast because the flow is scaled from the depth of a section's first point (`RiverChannel`); scaling it from a riffle's depth fixes it and leaves the Lower Fall unchanged. It changes the look, so it's question 1 in the 2026-12-28 report, with a picture.
+- [REQ-0023](../requirements/REQ-0023-first-fish.md): the first fish, which shows a newcomer one cast and one trout, with a mockup to watch. Drafted 2026-12-30; needs nothing else first.
+- Slow the Upper Fall's water to the speed the game was tuned at. It runs 1.5 times too fast because the flow is scaled from the depth of a section's first point (`RiverChannel`); scaling it from a riffle's depth fixes it and leaves the Lower Fall unchanged. It changes the look, so it's question 1 in the 2026-12-28 report, with a picture. Measured 2026-12-30: with no mending, the fly starts to drag about 0.6 s after it lands there, 0.9 s with the water slowed, and 0.8 to 0.9 s in the Lower Fall.
 - [REQ-0016](../requirements/REQ-0016-game-menu.md): pause menu with a Controls screen and two settings. Drafted 2026-12-25.
 - [REQ-0017](../requirements/REQ-0017-one-day.md): a day that runs Dawn to Night and ends at the cabin. Drafted 2026-12-25; best after REQ-0016.
 - [REQ-0018](../requirements/REQ-0018-saves-and-title.md): one automatic save and a title screen. Drafted 2026-12-26; best after REQ-0016 and REQ-0017.
@@ -27,7 +28,6 @@ Traver owns this file. The nightly loop (docs/NIGHTLY.md) builds only what's und
 <!-- The nightly may turn these into draft REQs, one or two a night, toward docs/nightly/ROADMAP.md. -->
 
 - Fishing Report: an action at the office that publishes a report and boosts guide effectiveness for 3 days, scaled by how well you've fished and what you've found (Traver's idea).
-- Teach the first cast: a stranger who opens the browser build sees a river and nothing about how to cast. No drafted REQ covers it yet; REQ-0016 only lists the buttons.
 - A fly that washes up on the bank mid-drift just lies there until you reel in. It could say so. Rare: 3 of 84 test drifts.
 - Pick the open feel experiments: cast animation look (Off / A / B / C), tall grass variant.
 
@@ -35,6 +35,7 @@ Traver owns this file. The nightly loop (docs/NIGHTLY.md) builds only what's und
 
 <!-- The nightly moves finished items here with the date and PR. -->
 
+- 2026-12-30, small fixes (PR #70): the fly line lands straight along the cast instead of bowed toward the last drift, the cast coaching names L1 / Q and R1 / E, and pressing R1 / E first says where to start. Tests: a catch in two kinds of water (REQ-0002). Tools: `first_cast.gd` shows what a newcomer sees.
 - 2026-12-29, small fixes (PR #70): a hooked fish keeps moving at the bank instead of freezing there, the line to it no longer hooks up close, and every on-screen hint names the pad button and the key.
 - 2026-12-28, small fixes (PR #70): the practice panel waits until a hooked fish is in instead of covering the tension bar, and a fly on a rock or log no longer says it's on the bank. Tools: `play_day.gd` plays whole days like a person, `web_check.mjs` tests the browser build.
 - 2026-12-27, small fixes (PR #70): smoother walking down the Upper Fall, bank grass without square gaps, the light, wet ground, wind and practice mode carried between sections, a steady species count, practice targets the rod can reach, the stroke log's title on screen, "an Elk Hair Caddis".
