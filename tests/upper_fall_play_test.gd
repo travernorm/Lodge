@@ -105,6 +105,7 @@ func _run() -> void:
 	_cast = _stream.get_node(^"Cast")
 	_fishing = _stream.fishing()
 	_fishing.stock(null, 7)
+	await _test_line_lands_straight()
 	Engine.time_scale = 4.0
 	for side: float in [1.0, -1.0]:
 		await _fish_from(side)
@@ -120,6 +121,28 @@ func _run() -> void:
 	else:
 		printerr("%d Upper Fall play test(s) failed." % _failures)
 		quit(1)
+
+
+## The line comes down along the cast, wherever the last drift ended: on the
+## first cast of the day, and after walking on from a fly left downstream.
+func _test_line_lands_straight() -> void:
+	var start: Vector2 = _stream.angler_pos
+	for step_m: float in [0.0, 0.0, 14.0]:
+		_stream.angler_pos = start + Vector2(0.0, WorldScale.to_px(step_m))
+		await _wait(1.0)
+		var bows: Array[float] = []
+		var note := func(_presentation: String, _quality: float) -> void:
+			for i in 2:
+				await process_frame  # the rod settles onto the fly
+			bows.append(_fishing.drift.bow())
+		_cast.model.landed.connect(note)
+		await _cast_once()
+		_cast.model.landed.disconnect(note)
+		_check(bows.size() == 1 and absf(bows[0]) < 0.2, "the line lands straight, %d m on (bow %s m)" % [step_m, bows])
+		await _wait(1.0)
+		_cast.reel_in_line("")
+		await _wait(0.3)
+	_stream.angler_pos = start
 
 
 ## Stands on one bank below the bridge, casts, hooks a trout and lands it.

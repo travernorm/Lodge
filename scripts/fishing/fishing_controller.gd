@@ -240,9 +240,9 @@ func _on_landed(_presentation: String, _quality: float) -> void:
 	var at := WorldScale.vec_to_m(_cast.fly_pos)
 	if not enabled or not _river.is_water(at):
 		return
+	drift.start(_tip_m(), at)  # before the phase: until then the rod points at this landing
 	phase = Phase.DRIFT
 	_fly_taken = false
-	drift.start(_tip_m(), at)
 	drift.downstream = _river.downstream_at(at)
 	var presentation: String = _cast.model.presentation
 	_landed_at = at
