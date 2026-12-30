@@ -176,16 +176,16 @@ func update(now: float, r: bool, l: bool) -> void:
 				_gap_start = now
 				state = State.GAP
 			elif now - phase_start - phase_ideal > tuning.drop_time:
-				_collapse("Held L too long. The line ticked the grass behind you.")
+				_collapse("Held L1 / Q too long. The line ticked the grass behind you.")
 
 		State.GAP:
 			if l:
-				_push(0.35, "Gap between bumpers. Press R before letting go of L.")
+				_push(0.35, "A gap. Press R1 / E before you let go of L1 / Q.")
 				_start_forward()
 			elif r:
 				_start_back()
 			elif now - _gap_start > tuning.gap_grace:
-				_collapse("Let go of L without pressing R. Overlap them slightly.")
+				_collapse("Let go too soon. Overlap L1 / Q with R1 / E slightly.")
 
 		State.BACK_TO_FORWARD:
 			if l and not r:
@@ -212,7 +212,7 @@ func update(now: float, r: bool, l: bool) -> void:
 				_score_stroke("forward")
 				_deliver()
 			elif now - phase_start - phase_ideal > tuning.drop_time:
-				_push(0.15, "Held R too long. The line slapped down.")
+				_push(0.15, "Held R1 / E too long. The line slapped down.")
 				_deliver()
 
 		State.FORWARD_TO_BACK:

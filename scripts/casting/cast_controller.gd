@@ -83,6 +83,8 @@ func _process(delta: float) -> void:
 		var stick := Controls.move_vector().rotated(-model.facing_angle)
 		model.aim = clampf(model.aim + stick.x * AIM_SPEED * delta, -1.0, 1.0)
 	elif model.state == CastModel.State.IDLE:
+		if Input.is_action_just_pressed(Controls.CAST_FORWARD) and _time - _feedback_at > HudLayer.MESSAGE_SECONDS:
+			show_message("Start with L1 / Q. Hold it for the back cast.", 0.5)
 		model.aim = move_toward(model.aim, 0.0, delta * 2.0)
 		if _stream.has_method(&"facing_angle"):
 			model.facing_angle = _stream.facing_angle()

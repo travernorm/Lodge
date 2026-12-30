@@ -43,6 +43,8 @@ func _run() -> void:
 	await _test_practice_waits_for_the_fish()
 	await _test_reel_in_mid_take()
 	await _test_leaving_practice()
+	await _test_cast_coaching_names_your_button()
+	await _test_forward_bumper_first()
 	await _test_hints_name_your_button()
 	_main.queue_free()
 	await process_frame
@@ -162,6 +164,63 @@ func _test_hints_name_your_button() -> void:
 		if not _fishing.can_cast():
 			await _tap(&"cast_back")
 			_check_hint("no fly for the %s" % _fishing.tackle.rod().display_name, ["L2", "R"])
+
+
+## Every way to fumble a cast: what the coaching says fits on the screen, and
+## calls the bumpers L1 / Q and R1 / E. "Press R" on a keyboard changes the rod.
+func _test_cast_coaching_names_your_button() -> void:
+	var said := {}
+	var listen := func(text: String, _quality: float) -> void: said[text] = true
+	_cast.model.feedback.connect(listen)
+	var ideal: float = _cast.model.ideal_stroke_time()
+	for presses: Array in [
+			[[&"cast_back", 0.0, 0.15]],  # let go too soon
+			[[&"cast_back", 0.0, 1.5]],  # held too long
+			[[&"cast_back", 0.0, ideal], [&"cast_forward", ideal + 0.04, ideal * 2.0]],  # a gap
+			[[&"cast_back", 0.0, ideal + 0.1], [&"cast_forward", ideal, ideal + 1.5]],  # forward held too long
+			[[&"cast_back", 0.0, 2.0], [&"cast_forward", ideal, 2.0]]]:  # both held
+		var t0: float = _cast._time
+		while _cast._time - t0 < 2.2:
+			for p: Array in presses:
+				if _cast._time - t0 >= p[1] and _cast._time - t0 < p[2]:
+					Input.action_press(p[0])
+				else:
+					Input.action_release(p[0])
+			await process_frame
+		_cast.reel_in_line("")
+		await _wait(0.2)
+	_cast.model.feedback.disconnect(listen)
+	for expected in ["too soon", "Held L1 / Q", "A gap", "Held R1 / E", "Wind knot"]:
+		_check(said.keys().any(func(t: String) -> bool: return t.contains(expected)), "coaching: a fumble says '%s'" % expected)
+	for text: String in said:
+		var words := text.replace(".", " ").split(" ", false)
+		_check(not words.has("L") and not words.has("R"), "coaching: no bare L or R (%s)" % text)
+		var wide := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 6.0
+		_check(wide <= _main.VIEW.x, "coaching: fits (%d px)" % wide)
+
+
+## R1 / E first does nothing, so it says where to start, but never talks over
+## the reason the last cast fell apart, and never speaks up in a good cast.
+func _test_forward_bumper_first() -> void:
+	await _wait(HudLayer.MESSAGE_SECONDS + 0.1)
+	await _tap(&"cast_forward")
+	_check(_cast.model.state == CastModel.State.IDLE, "forward first: no cast starts")
+	_check_hint("forward first", ["L1", "Q"])
+	await _wait(HudLayer.MESSAGE_SECONDS + 0.1)
+	Input.action_press(&"cast_back")
+	await _wait(0.15)
+	Input.action_release(&"cast_back")
+	await _wait(0.2)
+	await _tap(&"cast_forward")
+	_check(String(_cast._feedback).contains("too soon"), "forward after a collapse: keeps the reason (%s)" % _cast._feedback)
+	await _wait(HudLayer.MESSAGE_SECONDS + 0.1)
+	await _cast_once()
+	_check(not String(_cast._feedback).contains("Start with"), "a good cast: no hint (%s)" % _cast._feedback)
+	await _wait(HudLayer.MESSAGE_SECONDS + 0.1)
+	await _tap(&"cast_forward")
+	_check(not String(_cast._feedback).contains("Start with"), "line on the water: no hint (%s)" % _cast._feedback)
+	_cast.reel_in_line("")
+	await _wait(0.2)
 
 
 ## The coaching line has every one of `names` as a word of its own, and fits on
