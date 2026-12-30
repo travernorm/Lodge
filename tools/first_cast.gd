@@ -1,15 +1,18 @@
 extends SceneTree
-## What happens to someone who has never cast before (REQ-0023). Two parts:
+## What happens to someone who has never cast before (REQ-0023). Three parts:
 ##   1. The real scene: press each likely first button and print what the game
 ##      says back, if anything.
-##   2. The real cast rules (CastModel, the starting rule set and rod) played
+##   2. The opening screen on many days: how many fish are in it, and how long
+##      until one of them gives itself away with a rise.
+##   3. The real cast rules (CastModel, the starting rule set and rod) played
 ##      many times by hands that don't know the beat yet, at full speed and
 ##      with the cast slowed down: how many casts fall apart, and how the rest land.
 ##   godot --headless --fixed-fps 60 --path . --script res://tools/first_cast.gd -- [casts per row]
 ##
 ## The hands are a guess at people, not a study of them. "reacts" waits to see
-## the meter turn green and then moves, and "slow" takes half as long again; "watches" sees the bar filling and aims
-## for the green; "steady" has the beat, like the bot in tools/play_day.gd.
+## the meter turn green and then moves, and "slow" takes half as long again.
+## "watches" sees the bar filling and aims for the green. "steady" has the beat,
+## like the bot in tools/play_day.gd.
 
 const STEP := 1.0 / 60.0
 ## Seconds off the green each hand is: [how late on average, spread], and the
@@ -20,6 +23,7 @@ const HANDS := {
 	"watches": {"late": 0.08, "spread": 0.12, "overlap": 0.15, "overlap_spread": 0.07, "from_green": false},
 	"steady": {"late": 0.0, "spread": 0.05, "overlap": 0.10, "overlap_spread": 0.03, "from_green": false},
 }
+const DAYS := 200
 const SPEEDS := [1.0, 0.75, 0.5]
 
 var _stream: Node
@@ -36,6 +40,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _what_it_says()
+	await _what_is_there()
 	_how_casts_go()
 	quit(0)
 
@@ -65,7 +70,8 @@ func _what_it_says() -> void:
 ## Plays `presses` ([action, down at, up at] in seconds) and prints every new
 ## message until `seconds` have gone by.
 func _say(what: String, presses: Array, seconds: float) -> void:
-	_cast.show_message("", 1.0)
+	_cast._feedback = ""
+	_cast._feedback_at = -100.0  # nothing said lately
 	var said := PackedStringArray()
 	var last := ""
 	var t := 0.0
@@ -89,7 +95,42 @@ func _say(what: String, presses: Array, seconds: float) -> void:
 	print("  %-38s %s" % [what, " | ".join(said) if not said.is_empty() else "(nothing)"])
 
 
-# --- 2. How casts go ---------------------------------------------------------
+# --- 2. What's there to catch ------------------------------------------------
+
+## The screen a new game opens on, over DAYS random days.
+func _what_is_there() -> void:
+	var world: Node = (load("res://scenes/world.tscn") as PackedScene).instantiate()
+	root.add_child(world)
+	for i in 120:
+		await process_frame  # the camera settles on him, and the river around him is built
+	_stream = world.section
+	var fishing: Node = _stream.fishing()
+	var screen: Rect2 = _stream.visible_rect()
+	var feet: Vector2 = WorldScale.vec_to_m(_stream.angler_pos)
+	var none := 0
+	var in_reach := 0
+	var waits: Array[float] = []
+	for day in DAYS:
+		fishing.stock(null, day + 1)
+		var first := INF
+		var close := false
+		for f: Fish in fishing.fish:
+			if screen.has_point(WorldScale.vec_to_px(f.lie)):
+				first = minf(first, f._dimple_timer)
+				close = close or f.lie.distance_to(feet) < CastRules.MIDDLE_MAX
+		none += 1 if first == INF else 0
+		in_reach += 1 if close else 0
+		waits.append(first)
+	waits.sort()
+	print("\nThe opening screen over %d days: no fish on %d%% of them, one within a Middle cast of where he starts on %d%%" % [
+		DAYS, roundi(100.0 * none / DAYS), roundi(100.0 * in_reach / DAYS)])
+	print("  first rise on that screen: half the days within %.0f s, a quarter within %.0f s, a tenth within %.0f s" % [
+		waits[DAYS / 2], waits[DAYS / 4], waits[DAYS / 10]])
+	world.queue_free()
+	await process_frame
+
+
+# --- 3. How casts go ---------------------------------------------------------
 
 func _how_casts_go() -> void:
 	print("\n%d casts a row, no false casts: %s, %s" % [_casts, "Count the false casts", Catalog.shared().rods[0].display_name])
