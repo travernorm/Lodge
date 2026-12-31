@@ -105,7 +105,7 @@ func _enter_tree() -> void:
 		river.build_stretch(stretch)
 	_walker.setup(river, world_size(), true, WorldScale.vec_to_px(stretch.angler_start if arrive_at == Vector2.INF else arrive_at))
 	camera = CameraRig.new()
-	camera.setup(world_size(), _walker.feet, _walker.facing)
+	camera.setup(world_size(), VIEW, _walker.feet, _walker.facing)
 	add_child(camera)
 
 
@@ -141,7 +141,7 @@ func _process(delta: float) -> void:
 	var walking: bool = _cast == null or _cast.allows_walking()
 	_walker.step(delta, Controls.move_vector(), walking)
 	if camera != null:
-		camera.follow(_walker.feet, _walker.facing)
+		camera.follow(_walker.feet, _walker.facing, _line_end())
 	if _grass != null:
 		_grass.angler_at(_walker.feet)
 	if _streamer != null:
@@ -154,6 +154,14 @@ func _process(delta: float) -> void:
 	_view.tick(delta, visible_rect())
 	_walker.show_rod(rod_tip(), _cast.rod_butt() * ROD_LENGTH if _cast != null else Vector2.ZERO,
 		_cast != null and _cast.shows_arm(), _cast.body_frame() if _cast != null else -1)
+
+
+## The fly on the water or the hooked fish (px), for the camera to keep in view;
+## INF while the line is in or in the air.
+func _line_end() -> Vector2:
+	if _cast == null or _fishing == null or _cast.model.state != CastModel.State.LANDED:
+		return Vector2.INF
+	return _fishing.line_target()
 
 
 ## A streamed section: the streamer draws the ground under everything and hands

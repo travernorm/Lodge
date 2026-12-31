@@ -365,7 +365,7 @@ Every script, its layer and its system. `architecture_test.gd` fails if a script
 |---|---|---|---|
 | `scripts/angler.gd` | `Angler` | Session (node) | Angler: stands, walks the bank, faces the water |
 | `scripts/angler_view.gd` | `AnglerView` | View | Angler (drawing) |
-| `scripts/camera_rig.gd` | `CameraRig` | View (camera) | River: follows the angler on a stretch |
+| `scripts/camera_rig.gd` | `CameraRig` | View (camera) | River: follows the angler on a stretch, and slides to keep the fly or a hooked fish in view |
 | `scripts/casting/cast_controller.gd` | (node) | Session + view, to split | Casting |
 | `scripts/casting/cast_look.gd` | `CastLook` | Data (look) | Casting (rod and arm drawing) |
 | `scripts/casting/cast_model.gd` | `CastModel` | Model | Casting |
