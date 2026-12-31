@@ -51,6 +51,8 @@ var _tufts: Array[Vector2] = []
 var _rng := RandomNumberGenerator.new()
 ## Seconds since setup, for the waterfall's moving foam.
 var _time := 0.0
+## Waterfall -> its falls_ends(), found the first time it's drawn.
+var _falls_ends := {}
 
 
 ## `stretch` null means the one-screen test stream, `screen` px across with
@@ -267,6 +269,13 @@ func _draw_waterfall(w: Waterfall) -> void:
 	draw_colored_polygon(PackedVector2Array([a - wide + up, b + wide + up, b + wide + lip, a - wide + lip]), COL_CLIFF)
 	draw_colored_polygon(PackedVector2Array([a - wide - down * 6.0 + lip, b + wide - down * 6.0 + lip,
 		b + wide + lip, a - wide + lip]), COL_CLIFF_DARK)
+	# The falls are no wider than the river below: the lip overhangs its banks.
+	# Asked only once they're in view, when the water there has been built.
+	if not _falls_ends.has(w) and _view.intersects(Rect2(a, Vector2.ZERO).expand(b).grow(WorldScale.to_px(w.foam_m))):
+		_falls_ends[w] = falls_ends(_river, w)
+	if _falls_ends.has(w):
+		a = _falls_ends[w][0]
+		b = _falls_ends[w][1]
 	# The sheet of water over the lip, streaked.
 	var sheet := -down * 18.0
 	draw_colored_polygon(PackedVector2Array([a + sheet, b + sheet, b + lip, a + lip]), COL_FALL)
@@ -285,3 +294,18 @@ func _draw_waterfall(w: Waterfall) -> void:
 		var u := fmod(i * 0.618 + _time * 0.25, 1.0)
 		var p := a + across * (fmod(i * 7.3, 1.0) * width) + lip + foam * u
 		draw_rect(Rect2(p.floor(), Vector2(2, 1)), Color(COL_FOAM, 1.0 - u))
+
+
+## The two ends of a waterfall's water (px, on the lip): the lip's own, brought
+## in until the river below them is water all the way down the foam.
+static func falls_ends(river: RiverField, w: Waterfall) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for ends: Array in [[w.a, w.b], [w.b, w.a]]:
+		var at: Vector2 = ends[0]
+		var inward := (ends[1] as Vector2 - at).normalized() / WorldScale.PX_PER_M
+		for i in floori(WorldScale.to_px(w.a.distance_to(w.b)) * 0.5):
+			if [0.5, 0.75, 1.0].all(func(t: float) -> bool: return river.is_water(at + w.down * (Waterfall.FALL_M + w.foam_m * t))):
+				break
+			at += inward
+		out.append(WorldScale.vec_to_px(at))
+	return out

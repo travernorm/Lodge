@@ -230,6 +230,16 @@ func _test_falls_and_bridge(st: Stretch) -> void:
 	_check(tried > 0 and blocked == tried, "above the lip is no water, no footing and no lies (%d of %d)" % [blocked, tried])
 	var below := lip + fall.down * (Waterfall.FALL_M + 2.0)
 	_check(sec.is_water(below), "the plunge pool below the falls is water")
+	# The lip overhangs the banks; the falling and white water drawn must not.
+	var ends := RiverView.falls_ends(sec, fall)
+	var dry := 0
+	var last := WorldScale.vec_to_px(Vector2(0, Waterfall.FALL_M + fall.foam_m)).y
+	for i in 41:
+		var on_lip := ends[0].lerp(ends[1], i / 40.0)
+		for t in [0.5, 1.0]:
+			dry += 0 if sec.is_water(WorldScale.vec_to_m(on_lip + fall.down * last * t)) else 1
+	_check(dry == 0 and ends[0].distance_to(ends[1]) > 60.0,
+		"the falls are drawn over the river and not the grass (%d dry spots, %.0f px wide)" % [dry, ends[0].distance_to(ends[1])])
 	var mid := bridge.a.lerp(bridge.b, 0.5)
 	_check(sec.is_water(mid) and sec.flow_at(mid).length() > 0.1, "the river runs under the bridge")
 	_check(Footing.can_stand(sec, mid) and Footing.on_deck(sec, mid), "the angler can stand on the deck over the water")
