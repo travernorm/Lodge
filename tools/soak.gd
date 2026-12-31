@@ -29,6 +29,7 @@ var _fishing: Node
 var _last_fish_pos := Vector2.INF
 var _last_feet := Vector2.INF
 var _untended := 0  # frames a fish has held the fly with no drift
+var _unseen := 0  # frames the fly or a hooked fish has been off the screen
 var _apart := 0  # frames the fishing node and the cast have disagreed
 
 
@@ -243,6 +244,9 @@ func _check_frame(delta: float) -> void:
 	_check(_untended < 3, "a fish holds a fly that isn't on the water")
 	if _fishing.phase == _fishing.Phase.DRIFT and _fishing.enabled:
 		_check(river.bounds().has_point(_fishing.drift.fly), "the fly drifted off the map")
+	var on_line: bool = _fishing.phase == _fishing.Phase.DRIFT or _fishing.phase == _fishing.Phase.FIGHT
+	_unseen = _unseen + 1 if on_line and not _stream.visible_rect().has_point(_fishing.line_target()) else 0
+	_check(_unseen < 30, "the end of the line is off the screen")
 
 
 ## In the water, in a rock, or no more than a couple of pixels up the bank.
