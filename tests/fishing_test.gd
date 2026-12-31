@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_test_fish_hold_in_good_lies()
 	_test_set_timing()
 	_test_full_pressure_snaps_a_strong_fish()
+	_test_running_out_of_line_is_not_a_snap()
 	_test_no_pressure_throws_hook()
 	_test_steady_pressure_lands_fish()
 	_test_holding_on_lands_the_starter_trout()
@@ -236,6 +237,18 @@ func _test_full_pressure_snaps_a_strong_fish() -> void:
 	var f := FightModel.new(strong, 6.25, -PI / 2.0, _rng)
 	var result := _run_fight(f, 10.0, func(_f: FightModel): return Vector2(0, -1))
 	_check(result == FightModel.Result.SNAPPED, "fight: full pressure on a strong running fish snaps it (%s)" % FightModel.Result.keys()[result])
+
+
+## Too little pressure on a long line: it takes all of it, and the game must not
+## say the pressure was too much.
+func _test_running_out_of_line_is_not_a_snap() -> void:
+	var f := FightModel.new(_cutthroat, FightModel.MAX_DISTANCE - 0.5, -PI / 2.0, _rng)
+	var result := _run_fight(f, 10.0, func(_f: FightModel): return Vector2(0, -0.2))
+	_check(result == FightModel.Result.SNAPPED and f.ran_out() and f.tension < 0.5,
+		"fight: a fish that took all the line broke off slack, not tight (tension %.2f)" % f.tension)
+	f = FightModel.new(_cutthroat, 6.25, -PI / 2.0, _rng)
+	result = _run_fight(f, 10.0, func(_f: FightModel): return Vector2(0, -1))
+	_check(result == FightModel.Result.SNAPPED and not f.ran_out(), "fight: a snapped tippet isn't a fish out of line")
 
 
 func _test_no_pressure_throws_hook() -> void:

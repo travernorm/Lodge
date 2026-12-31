@@ -74,6 +74,11 @@ static func load_for(rod: FlyRod, length_in: float) -> float:
 	return 1.0 + OVERLOAD * maxf(0.0, length_in / rod.rated_length_in - 1.0)
 
 
+## Whether a fish that broke off did it by taking all the line, not by tension.
+func ran_out() -> bool:
+	return distance > MAX_DISTANCE
+
+
 ## How hard the fish is pulling right now, 0..~1.5.
 func effort() -> float:
 	return (1.0 if running else 0.25) * species.pull * lerpf(0.35, 1.0, stamina)
@@ -116,7 +121,7 @@ func update(dt: float, stick: Vector2, can_swim := Callable()) -> Result:
 		_keep_in_water(was_angle, was_distance, e * RUN_SPEED * dt, can_swim)
 
 	_over = _over + dt if tension >= 0.999 else 0.0
-	if _over >= SNAP_HOLD or distance > MAX_DISTANCE:
+	if _over >= SNAP_HOLD or ran_out():
 		return Result.SNAPPED
 	_slack = _slack + dt if tension < SLACK_LEVEL else 0.0
 	if _slack >= SLACK_TIME:

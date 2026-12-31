@@ -165,6 +165,7 @@ tests/river_test.gd         Headless tests for the river's hydraulics (thalweg, 
 tests/data_test.gd          Contract checks across data files, scene wiring and the input map
 tests/playthrough_test.gd   Integration playthrough across casting, fishing, practice and debug views
 tests/upper_fall_play_test.gd Fights from both banks of the Upper Fall, the HUD layer and the debug views
+tests/mend_or_set_test.gd   Stick loops that mend, sweeps that set the hook, the drag wake, washed-up flies
 tests/two_waters_test.gd    A catch in the pocket water and one in the pool of the demo stretch
 tests/wrong_button_test.gd   Every other button mid-fight, reeling in mid-take, leaving practice early
 tools/run_tests.sh          Runs every test the way CI does

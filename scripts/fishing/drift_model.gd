@@ -23,6 +23,7 @@ const DRAG_RESPONSE := 4.0  # how fast drag follows its target, per second
 const MEND_SHIFT := 2.75  # m the belly flips upstream on a mend
 const OVER_MEND := 1.75  # bow (m) after a mend more upstream than this jolts the fly
 const JOLT_TIME := 0.25
+const ASHORE_TIME := 0.5  # s off the water before the fly counts as washed up
 
 ## A mend feeds out as much line as the belly had bowed downstream, between
 ## MEND_FEED_MIN and MEND_SHIFT: a late, big mend feeds more than a small early
@@ -49,6 +50,9 @@ var fed := 0.0
 ## 0 when it rides the current, more when drag, a jolt or a tight line pulls it.
 var slip := 0.0
 
+## How long (s) the fly has been off the water: washed up on the bank or a rock.
+var ashore := 0.0
+
 var _jolt := 0.0
 
 
@@ -61,6 +65,7 @@ func start(p_tip: Vector2, p_fly: Vector2) -> void:
 	drag = 0.0
 	slip = 0.0
 	_jolt = 0.0
+	ashore = 0.0
 	over_mended = false
 	fed = 0.0
 
@@ -96,6 +101,13 @@ func update(dt: float, flow: Callable) -> void:
 		belly = belly.move_toward((tip + fly) * 0.5, excess)
 	if dt > 0.0:
 		slip = ((fly - fly_before) / dt - water).length()
+
+
+## Notes whether the fly is on the water. True once, when it has washed up.
+func washed_up(dt: float, on_water: bool) -> bool:
+	var before := ashore
+	ashore = 0.0 if on_water else ashore + dt
+	return before < ASHORE_TIME and ashore >= ASHORE_TIME
 
 
 func mend() -> void:

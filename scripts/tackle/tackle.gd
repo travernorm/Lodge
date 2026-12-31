@@ -90,7 +90,7 @@ func tied_on_text() -> String:
 	if f == null:
 		return "No fly in the box suits this rod."
 	var kinds := f.kinds_text()
-	return "Tied on a %s%s." % [f.display_name, " (%s)" % kinds if kinds != "" else ""]
+	return "Tied on %s%s." % [f.name_with_article(), " (%s)" % kinds if kinds != "" else ""]
 
 
 func _fit_fly() -> void:

@@ -283,11 +283,13 @@ func _update_drift(delta: float) -> void:
 		else:
 			_cast.show_message("Mend. No more line to feed.", 1.0)
 	drift.update(delta, _river.flow_at)
+	if drift.washed_up(delta, _river.is_water(drift.fly)):
+		_cast.show_message("Washed up. Reel in: B / Circle / Backspace.", 0.3)
 	_cast.fly_pos = WorldScale.vec_to_px(drift.fly)
 	_cast.model.line_out = clampf(drift.tip.distance_to(drift.fly), _cast.tuning.line_start, _cast.model.max_line(_cast.tuning.line_max))
 	_watch_passes(delta)
 
-	if _gestures.flicked or Input.is_action_just_pressed(Controls.INTERACT):
+	if _gestures.flicked or (_fly_taken and _gestures.raised) or Input.is_action_just_pressed(Controls.INTERACT):
 		_try_set()
 		if phase != Phase.DRIFT:
 			return
@@ -404,7 +406,7 @@ func _update_fight(delta: float, stick: Vector2) -> void:
 		FightModel.Result.LANDED:
 			_land_fish()
 		FightModel.Result.SNAPPED:
-			_end_fight("Snap! Too much pressure broke the tippet.", 0.0)
+			_end_fight("It took all your line. Pull harder." if fight.ran_out() else "Snap! Too much pressure broke the tippet.", 0.0)
 			Controls.rumble(0.8, 0.0, 0.15)
 		FightModel.Result.THREW_HOOK:
 			_end_fight("Slack line. It threw the hook.", 0.2)
@@ -513,7 +515,7 @@ func _draw_drift(tip: Vector2) -> void:
 	var fly_px := WorldScale.vec_to_px(drift.fly)
 	LineView.curve(self, tip, WorldScale.vec_to_px(drift.belly), fly_px)
 	if not _fly_taken:
-		LineView.wake(self, fly_px, drift.drag)
+		LineView.wake(self, fly_px, drift.drag if drift.ashore == 0.0 else 0.0, drift.belly - drift.fly)
 		_draw_fly(fly_px)
 
 
@@ -523,7 +525,5 @@ func _draw_fly(p: Vector2) -> void:
 
 func _draw_fight(tip: Vector2) -> void:
 	var fish_px := WorldScale.vec_to_px(hooked.pos)
-	var mid := (tip + fish_px) * 0.5
-	var sag := (1.0 - fight.tension) * minf(10.0, tip.distance_to(fish_px) * 0.2)
-	LineView.curve(self, tip, mid + Vector2(0, sag), fish_px, LineView.tension_colour(fight.tension))
+	LineView.fighting(self, tip, fish_px, fight.tension)
 	FishView.hooked(self, fish_px, fight.heading() + _facing(), hooked.species.color)
