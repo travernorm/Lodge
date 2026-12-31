@@ -154,6 +154,7 @@ tools/demo_walk_down.gd     Walks from the Upper Fall into the Lower Fall in the
 tools/demo_long_drift.gd    Mends a long drift with stick loops, camera and wake on show, for the nightly video
 tools/demo_cast_hints.gd    Fumbles a cast two ways, then casts, to show the hints, for the nightly video
 tools/demo_sound_mockup.gd  Plays a catch with stand-in sounds, to judge REQ-0022 (none are in the game)
+tools/fight_odds.gd         How fights end for different hands: landed, broken off, hook thrown
 tools/first_cast.gd         Shows what a newcomer sees: the reply to each first press, and how their casts land
 tools/soak.gd               Plays by itself with random input and reports anything that breaks
 tools/capture_weather.gd    Saves a screenshot of a chosen weather, time of day and lightning
