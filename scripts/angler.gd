@@ -85,11 +85,12 @@ func rest_hand_position() -> Vector2:
 
 ## Draws him with the rod from his hand to `tip` (px); `butt` and `arm` pose
 ## the rod during a cast (cast look B); `body_frame` is the cast look's body
-## frame to show (version C), -1 for none.
-func show_rod(tip: Vector2, butt: Vector2, arm: bool, body_frame := -1) -> void:
+## frame to show (version C), -1 for none. `walking_at` is the pixel to draw him
+## at while he walks (CameraRig.still_at()).
+func show_rod(tip: Vector2, butt: Vector2, arm: bool, body_frame := -1, walking_at := Vector2.INF) -> void:
 	_body_frame = body_frame if cast_look != null and cast_look.body_sheet != null else -1
 	var sheet: Texture2D = cast_look.body_sheet if _body_frame >= 0 else null
-	view.show_angler(feet, facing, hand_position(), tip, butt, arm, sheet, _body_frame)
+	view.show_angler(feet, facing, hand_position(), tip, butt, arm, sheet, _body_frame, walking_at)
 
 
 ## The direction from his hand to the middle of the nearest river; on a

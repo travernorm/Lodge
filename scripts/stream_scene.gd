@@ -137,7 +137,7 @@ func _ready() -> void:
 			over.z_index = Z_IN_AIR
 	if camera != null:
 		camera.make_current()
-		camera.reset_smoothing()
+		camera.settle()
 	if river is SectionField:
 		_setup_streamer()
 	else:
@@ -154,7 +154,7 @@ func _process(delta: float) -> void:
 	var walking: bool = _cast == null or _cast.allows_walking()
 	_walker.step(delta, Controls.move_vector(), walking)
 	if camera != null:
-		camera.follow(_walker.feet, _walker.facing, _line_end())
+		camera.follow(delta, _walker.feet, _walker.facing, _line_end())
 	if _grass != null:
 		_grass.angler_at(_walker.feet)
 	if _streamer != null:
@@ -168,7 +168,8 @@ func _process(delta: float) -> void:
 		_fishing.z_index = Z_ANGLER if under_deck(_walker.feet) else Z_ON_WATER
 	_view.tick(delta, visible_rect())
 	_walker.show_rod(rod_tip(), _cast.rod_butt() * ROD_LENGTH if _cast != null else Vector2.ZERO,
-		_cast != null and _cast.shows_arm(), _cast.body_frame() if _cast != null else -1)
+		_cast != null and _cast.shows_arm(), _cast.body_frame() if _cast != null else -1,
+		camera.still_at(_walker.feet) if camera != null else Vector2.INF)
 
 
 ## The fly on the water or the hooked fish (px), for the camera to keep in view;
@@ -242,6 +243,12 @@ func flow_at(p: Vector2) -> Vector2:
 ## Pixel helper over river.is_water() (metres), for screen-space callers.
 func is_water(p: Vector2) -> bool:
 	return river.is_water(WorldScale.vec_to_m(p))
+
+
+## The pixel to draw something at `p` (m) that the camera follows: the fly or a
+## hooked fish glides on screen instead of shaking as the camera keeps up.
+func pixel_at(p: Vector2) -> Vector2:
+	return camera.still_at(WorldScale.vec_to_px(p)) if camera != null else WorldScale.vec_to_px(p)
 
 
 ## Whether a bridge deck hides the water at a point on screen (px).

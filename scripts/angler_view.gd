@@ -88,8 +88,11 @@ static func add_to(parent: Node) -> AnglerView:
 ## bends it; ZERO draws it straight. `arm` shows the cutout forearm along it.
 ## `body` and `body_frame` show that frame of a cast sheet (one row per view)
 ## instead of the idle view.
+## `walking_at` is the whole pixel to draw him at while he walks, if the camera
+## following him says so; standing, he stays on his own pixel of ground.
 func show_angler(feet: Vector2, toward: Vector2, hand: Vector2, tip: Vector2,
-		butt := Vector2.ZERO, arm := false, body: Texture2D = null, body_frame := -1) -> void:
+		butt := Vector2.ZERO, arm := false, body: Texture2D = null, body_frame := -1,
+		walking_at := Vector2.INF) -> void:
 	var step := feet - _feet if _shown else Vector2.ZERO
 	_feet = feet
 	_shown = true
@@ -99,9 +102,14 @@ func show_angler(feet: Vector2, toward: Vector2, hand: Vector2, tip: Vector2,
 	else:
 		_walked = 0.0
 		_facing = FlyView.facing_for(toward)
-	position = feet.floor()
-	_hand = hand.floor() - position
-	_tip = tip.floor() - position
+	if is_walking() and walking_at != Vector2.INF:
+		position = walking_at
+		_hand = (hand - feet).floor()
+		_tip = (tip - feet).floor()
+	else:
+		position = feet.floor()
+		_hand = hand.floor() - position
+		_tip = tip.floor() - position
 	_butt = butt
 	_body = body if body_frame >= 0 else null
 	_body_frame = body_frame if _body != null else -1

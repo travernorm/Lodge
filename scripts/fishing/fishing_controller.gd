@@ -481,7 +481,7 @@ func _draw() -> void:
 		Phase.FIGHT:
 			_draw_fight(tip)
 		Phase.REEL:
-			var fly_px := WorldScale.vec_to_px(drift.fly)
+			var fly_px: Vector2 = _stream.pixel_at(drift.fly)
 			draw_line(tip.floor() + Vector2(0.5, 0.5), fly_px.floor() + Vector2(0.5, 0.5), LineView.COL_LINE, 1.0)
 			_draw_fly(fly_px)
 		Phase.NONE:
@@ -512,7 +512,7 @@ func _draw_fish(f: Fish) -> void:
 
 
 func _draw_drift(tip: Vector2) -> void:
-	var fly_px := WorldScale.vec_to_px(drift.fly)
+	var fly_px: Vector2 = _stream.pixel_at(drift.fly)
 	LineView.curve(self, tip, WorldScale.vec_to_px(drift.belly), fly_px)
 	if not _fly_taken:
 		LineView.wake(self, fly_px, drift.drag if drift.ashore == 0.0 else 0.0, drift.belly - drift.fly)
@@ -524,6 +524,6 @@ func _draw_fly(p: Vector2) -> void:
 
 
 func _draw_fight(tip: Vector2) -> void:
-	var fish_px := WorldScale.vec_to_px(hooked.pos)
+	var fish_px: Vector2 = _stream.pixel_at(hooked.pos)
 	LineView.fighting(self, tip, fish_px, fight.tension)
 	FishView.hooked(self, fish_px, fight.heading() + _facing(), hooked.species.color)

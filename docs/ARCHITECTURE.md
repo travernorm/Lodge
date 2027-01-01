@@ -365,7 +365,7 @@ Every script, its layer and its system. `architecture_test.gd` fails if a script
 |---|---|---|---|
 | `scripts/angler.gd` | `Angler` | Session (node) | Angler: stands, walks the bank, faces the water |
 | `scripts/angler_view.gd` | `AnglerView` | View | Angler (drawing) |
-| `scripts/camera_rig.gd` | `CameraRig` | View (camera) | River: follows the angler on a stretch, and slides to keep the fly or a hooked fish in view |
+| `scripts/camera_rig.gd` | `CameraRig` | View (camera) | River: follows the angler on a stretch, and slides to keep the fly or a hooked fish in view; says which pixel keeps what it follows still on screen |
 | `scripts/casting/cast_controller.gd` | (node) | Session + view, to split | Casting |
 | `scripts/casting/cast_look.gd` | `CastLook` | Data (look) | Casting (rod and arm drawing) |
 | `scripts/casting/cast_model.gd` | `CastModel` | Model | Casting |
@@ -434,7 +434,7 @@ Every script, its layer and its system. `architecture_test.gd` fails if a script
 | `scripts/river/river_channel.gd` | `RiverChannel` | Model | River: the centreline, thalweg and flow through a whole stretch, shared by its chunks (REQ-0014) |
 | `scripts/river/footing.gd` | `Footing` | Model | River: where the angler can stand (land or a deck, never water or anything solid) (REQ-0014) |
 | `scripts/river/section_field.gd` | `SectionField` | Model | River: a long section as chunks built on demand; answers as a `RiverField` (REQ-0014) |
-| `scripts/river/river_view.gd` | `RiverView` | View | River (drawing): ground, streaks, boulders, logs |
+| `scripts/river/river_view.gd` | `RiverView` | View | River (drawing): ground, streaks, boulders, logs, and the bridge decks on a layer of their own over the line on the water |
 | `scripts/river/chunk_painter.gd` | `ChunkPainter` | View helper | River (drawing): paints the ground and the water view's images for a stretch or a chunk, a few rows per step |
 | `scripts/river/river_streamer.gd` | `RiverStreamer` | View | River: keeps a streamed section's chunks around the camera built and painted within a frame budget; signals each chunk shown or hidden (REQ-0014) |
 | `scripts/river/spawn_entry.gd` | `SpawnEntry` | Data (place) | River, fish |

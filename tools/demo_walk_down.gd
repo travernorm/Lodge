@@ -50,7 +50,7 @@ func _run() -> void:
 	# The last steps into the exit, and out of the other side of the fade.
 	var link: SectionLink = _world.world.links_from(_stream.stretch)[0]
 	_stream.angler_pos = WorldScale.vec_to_px(link.exit.get_center() - Vector2(0, link.exit.size.y * 0.5 + 4.0))
-	_stream.camera.reset_smoothing()
+	_stream.camera.settle()
 	await _wait(1.0)
 	await _save("before")
 	var left := _stream

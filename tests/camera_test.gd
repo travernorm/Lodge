@@ -18,6 +18,7 @@ var _fishing: Node
 
 func _initialize() -> void:
 	_test_slide()
+	_test_still()
 	_run.call_deferred()
 
 
@@ -36,6 +37,36 @@ func _test_slide() -> void:
 	_check(him.y >= CameraRig.ANGLER_ROOM - 0.01, "slide: however far the fly goes, he stays on screen (feet at %s)" % him)
 
 
+## Whatever speed the camera's subject moves at, rounding never makes it step
+## back and forth on screen.
+func _test_still() -> void:
+	for step: Vector2 in [Vector2(0, 1), Vector2(-0.7, 0.7), Vector2(0.13, -0.6), Vector2(0.37, 0.91)]:
+		var rig := CameraRig.new()
+		var feet := Vector2(1000.3, 1000.8)
+		rig.setup(Vector2(3000, 3000), VIEW, feet, Vector2.RIGHT)
+		var seen := PackedVector2Array()
+		for i in 240:
+			feet += step
+			rig.follow(1.0 / 60.0, feet, Vector2.RIGHT)
+			seen.append(rig.still_at(feet) - rig.screen_origin(VIEW))
+			_check_quietly(rig.still_at(feet).distance_to(feet) < 1.5, "still: drawn where he is")
+		_check(_reversals(seen) == 0, "still: walking %s a frame, he never shakes on screen" % step)
+		rig.free()
+
+
+## How often something on screen steps one way and then back.
+func _reversals(seen: PackedVector2Array) -> int:
+	var count := 0
+	var last := Vector2.ZERO
+	for i in range(1, seen.size()):
+		var d := seen[i] - seen[i - 1]
+		for axis in 2:
+			if d[axis] != 0.0:
+				count += 1 if d[axis] * last[axis] < 0.0 else 0
+				last[axis] = d[axis]
+	return count
+
+
 func _run() -> void:
 	_world = (load("res://scenes/world.tscn") as PackedScene).instantiate()
 	root.add_child(_world)
@@ -46,13 +77,17 @@ func _run() -> void:
 	_fishing.stock(null, 7)
 	_fishing.fish.clear()
 	_stream.angler_pos = WorldScale.vec_to_px(FAR_BANK)
-	await _wait(2.0)
+	await _wait(1.0)
+	await _test_walk()
+	_stream.angler_pos = WorldScale.vec_to_px(FAR_BANK)
+	await _wait(2.5)
 	var before: Vector2 = _stream.screen_origin()
 
 	await _cast_once()
 	_check(_fishing.phase == _fishing.Phase.DRIFT, "drift: the fly is on the water")
 	var worst := VIEW
 	var furthest := 0.0
+	var seen := PackedVector2Array()
 	var until: float = _cast._time + 7.0
 	while _cast._time < until and _fishing.phase == _fishing.Phase.DRIFT:
 		if _fishing.drift.bow() > 1.2:
@@ -60,8 +95,11 @@ func _run() -> void:
 		await process_frame
 		worst = worst.min(_room(_fishing.line_target()))
 		furthest = maxf(furthest, _fishing.line_target().y - _stream.angler_pos.y)
+		seen.append(_stream.pixel_at(_fishing.drift.fly) - _stream.screen_origin())
 	_check(furthest > 60.0, "drift: mended, the fly goes a long way down the river (%.0f px)" % furthest)
 	_check(worst.x > 8.0 and worst.y > 50.0, "drift: and is never lost off screen or under the fly box (least room %s)" % worst)
+
+	_check(_reversals(seen) <= 20, "drift: the fly glides, it doesn't shake (%d turns)" % _reversals(seen))
 
 	var trout := Fish.new(load("res://data/fish/redband.tres") as FishSpecies, _fishing._rng)
 	trout.planned = true
@@ -93,6 +131,29 @@ func _run() -> void:
 		quit(1)
 
 
+## Walks with the stick part way over, up the bank and away from the water: his
+## picture, and the rod in his hand, hold still on screen.
+func _test_walk() -> void:
+	var angler: AnglerView = _stream._angler
+	Input.action_press(&"move_down", 0.55)
+	Input.action_press(&"move_right", 0.3)
+	await _wait(1.0)
+	var body := PackedVector2Array()
+	var rod := PackedVector2Array()
+	for i in 90:
+		await process_frame
+		body.append(angler.position - _stream.screen_origin())
+		rod.append(angler._tip)
+	Input.action_release(&"move_down")
+	Input.action_release(&"move_right")
+	_check(angler.is_walking(), "walk: he is walking")
+	_check(_reversals(body) == 0, "walk: he doesn't shake on screen (%d turns)" % _reversals(body))
+	_check(_reversals(rod) == 0, "walk: nor does his rod (%d turns)" % _reversals(rod))
+	await process_frame
+	await process_frame
+	_check(angler.position == _stream.angler_pos.floor(), "walk: standing, he is on his own pixel of ground")
+
+
 ## How far `p` (world px) is from the nearest side, and from the bottom edge.
 func _room(p: Vector2) -> Vector2:
 	var at: Vector2 = p - _stream.screen_origin()
@@ -122,6 +183,11 @@ func _wait(seconds: float) -> void:
 	var until: float = _cast._time + seconds
 	while _cast._time < until:
 		await process_frame
+
+
+func _check_quietly(ok: bool, label: String) -> void:
+	if not ok:
+		_check(false, label)
 
 
 func _check(ok: bool, label: String) -> void:
