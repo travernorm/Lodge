@@ -38,6 +38,7 @@ Traver owns this file. The nightly loop (docs/NIGHTLY.md) builds only what's und
 
 <!-- The nightly moves finished items here with the date and PR. -->
 
+- 2027-01-01, small fixes (PR #70): the aim marker shows where the fly lands with every cast look and reads on white water, he walks along a slanting bank instead of stopping dead, he no longer shakes on screen on a diagonal, the fly, line and fish pass under the footbridge, the line stays on the rod tip, splashes and cloud shadows keep up with the camera. Tools: `demo_bridge_cast.gd`.
 - 2026-12-31, small fixes (PR #70): a quick mend loop no longer rips the fly off the water, the camera keeps the fly and a hooked fish in view, a dragging fly's wake shows and trails the right way, the falls stay off the grass, a washed-up fly says so, running out of line isn't called a snapped tippet, "Tied on an Elk Hair Caddis". Tools: `fight_odds.gd` shows how fights end for different hands.
 - 2026-12-30, small fixes (PR #70): the fly line lands straight along the cast instead of bowed toward the last drift, the cast coaching names L1 / Q and R1 / E, and pressing R1 / E first says where to start. Tests: a catch in two kinds of water (REQ-0002). Tools: `first_cast.gd` shows what a newcomer sees.
 - 2026-12-29, small fixes (PR #70): a hooked fish keeps moving at the bank instead of freezing there, the line to it no longer hooks up close, and every on-screen hint names the pad button and the key.
