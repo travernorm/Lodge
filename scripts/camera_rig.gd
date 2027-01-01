@@ -58,6 +58,8 @@ func _move_to(eased: Vector2) -> void:
 	_eased = eased
 	_centre = _inside(eased)
 	position = _centre.round()
+	if is_inside_tree():
+		force_update_scroll()  # now, so the clouds' shadows and splashes don't trail a frame behind
 
 
 ## `centre` kept where the view stays inside the world.

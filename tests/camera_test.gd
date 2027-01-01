@@ -140,13 +140,17 @@ func _test_walk() -> void:
 	await _wait(1.0)
 	var body := PackedVector2Array()
 	var rod := PackedVector2Array()
+	var weather: Node = _stream.get_node(^"Weather/WeatherView")
+	var trailing := 0
 	for i in 90:
 		await process_frame
+		trailing += 1 if weather._fall.origin != _stream.screen_origin() else 0
 		body.append(angler.position - _stream.screen_origin())
 		rod.append(angler._tip)
 	Input.action_release(&"move_down")
 	Input.action_release(&"move_right")
 	_check(angler.is_walking(), "walk: he is walking")
+	_check(trailing == 0, "walk: the rain's splashes and the clouds' shadows stay on the ground (%d frames behind)" % trailing)
 	_check(_reversals(body) == 0, "walk: he doesn't shake on screen (%d turns)" % _reversals(body))
 	_check(_reversals(rod) == 0, "walk: nor does his rod (%d turns)" % _reversals(rod))
 	await process_frame
