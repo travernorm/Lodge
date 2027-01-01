@@ -167,8 +167,16 @@ func _process(delta: float) -> void:
 	if _fishing != null:  # from the deck itself, the line hangs over its edge
 		_fishing.z_index = Z_ANGLER if under_deck(_walker.feet) else Z_ON_WATER
 	_view.tick(delta, visible_rect())
+	_show_rod.call_deferred()
+
+
+## Draws the angler and his rod, once the cast and the fishing (which move the rod)
+## have had their turn this frame: any sooner and the line comes off the rod tip.
+func _show_rod() -> void:
+	var frame: int = _cast.body_frame() if _cast != null else -1
+	_walker.pose_body(frame)
 	_walker.show_rod(rod_tip(), _cast.rod_butt() * ROD_LENGTH if _cast != null else Vector2.ZERO,
-		_cast != null and _cast.shows_arm(), _cast.body_frame() if _cast != null else -1,
+		_cast != null and _cast.shows_arm(), frame,
 		camera.still_at(_walker.feet) if camera != null else Vector2.INF)
 
 
