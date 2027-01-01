@@ -32,6 +32,9 @@ const DRAW_PX := 24.0
 const COL_ROD := Color("e8d8a8")
 ## How far he walks (screen px) in one full cycle of the walk frames (two steps).
 const WALK_CYCLE_PX := 32.0
+## He turns to the way he has gone over about this far (px), so stepping round a
+## notch in the bank doesn't flick him between two views.
+const TURN_PX := 8.0
 ## The cutout forearm (version B), elbow to hand, in screen px.
 const FOREARM_PX := 6.0
 const ROD_STEPS := 8
@@ -44,6 +47,7 @@ const ROD_STEPS := 8
 var _facing := FlyView.Facing.NORTH
 var _feet := Vector2.ZERO
 var _shown := false
+var _heading := Vector2.ZERO  # the way he has been walking lately
 var _walked := 0.0  # px since he started walking; 0 while standing
 var _hand := Vector2.ZERO
 var _tip := Vector2.ZERO
@@ -97,8 +101,9 @@ func show_angler(feet: Vector2, toward: Vector2, hand: Vector2, tip: Vector2,
 	_feet = feet
 	_shown = true
 	if step.length() > 0.001:
+		_heading = _heading.lerp(step.normalized(), minf(1.0, step.length() / TURN_PX) if is_walking() else 1.0)
 		_walked += step.length()
-		_facing = FlyView.facing_for(step)
+		_facing = FlyView.facing_for(_heading)
 	else:
 		_walked = 0.0
 		_facing = FlyView.facing_for(toward)
