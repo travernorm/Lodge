@@ -51,6 +51,14 @@ const BANK_BOTTOM := BANK_BOTTOM_M * WorldScale.PX_PER_M
 
 const ROD_LENGTH := 26.0
 
+## What is drawn over what where a bridge crosses (z), over the ground and the
+## grass at 0: the line on the water, the fly and the fish pass under the deck;
+## the angler, and a line in the air, go over it.
+const Z_ON_WATER := 1
+const Z_DECK := 2
+const Z_ANGLER := 3
+const Z_IN_AIR := 4
+
 var river := _make_river()
 var camera: CameraRig
 ## Where the angler's feet are (px). Tests set it to move him.
@@ -122,6 +130,11 @@ func _ready() -> void:
 		_grass.setup(river)
 		move_child(_grass, 1)
 	move_child(_walker, 2 if _grass != null else 1)
+	_view.decks.z_index = Z_DECK
+	_walker.z_index = Z_ANGLER
+	for over: Node in [_cast, get_node_or_null(^"Practice")]:
+		if over != null:
+			over.z_index = Z_IN_AIR
 	if camera != null:
 		camera.make_current()
 		camera.reset_smoothing()
@@ -151,6 +164,8 @@ func _process(delta: float) -> void:
 			links = []
 			section_exit.emit(link)
 			break
+	if _fishing != null:  # from the deck itself, the line hangs over its edge
+		_fishing.z_index = Z_ANGLER if under_deck(_walker.feet) else Z_ON_WATER
 	_view.tick(delta, visible_rect())
 	_walker.show_rod(rod_tip(), _cast.rod_butt() * ROD_LENGTH if _cast != null else Vector2.ZERO,
 		_cast != null and _cast.shows_arm(), _cast.body_frame() if _cast != null else -1)
@@ -227,6 +242,11 @@ func flow_at(p: Vector2) -> Vector2:
 ## Pixel helper over river.is_water() (metres), for screen-space callers.
 func is_water(p: Vector2) -> bool:
 	return river.is_water(WorldScale.vec_to_m(p))
+
+
+## Whether a bridge deck hides the water at a point on screen (px).
+func under_deck(p: Vector2) -> bool:
+	return Footing.on_deck(river, WorldScale.vec_to_m(p))
 
 
 ## Size of the world in pixels: the stretch, or one screen.

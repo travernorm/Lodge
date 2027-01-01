@@ -25,6 +25,8 @@ const COL_PANEL := Color(0, 0, 0, 0.55)
 const COL_TEXT := Color("f4efe0")
 ## Clumps this close in front of the angler's feet (m, across and down) draw over him.
 const FRONT_REACH_M := Vector2(1.6, 1.5)
+## Their layer: over the angler (the stream scene's Z_ANGLER).
+const FRONT_Z := 4
 ## The debug overlay's Grass view (its View.GRASS; playthrough_test checks they match).
 const DEBUG_VIEW := 4
 ## Placeholder clumps: how many blades, and how many different clumps.
@@ -55,7 +57,7 @@ var _placeholders: Array[Texture2D] = []
 
 func _ready() -> void:
 	_front = Node2D.new()
-	_front.z_index = 1
+	_front.z_index = FRONT_Z
 	_front.draw.connect(_draw_front)
 	add_child(_front)
 	if look != null and not _carried:
