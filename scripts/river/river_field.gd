@@ -275,7 +275,7 @@ static func pick_weighted(cells: Array[Vector2], weights: PackedFloat32Array,
 
 
 ## Which way the water runs at `p` (m), for the drift's bow and mends: the
-## local current, so a fly in an eddy mends against the eddy's reversed
+## local current, so a line lying in an eddy mends against the eddy's reversed
 ## current, or the centreline where the water is slack. The test screen's
 ## straight reach runs +x.
 func downstream_at(p: Vector2) -> Vector2:

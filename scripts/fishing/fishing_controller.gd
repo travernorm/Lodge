@@ -274,7 +274,7 @@ func _update_drift(delta: float) -> void:
 		_end_drift()  # picked up for another cast, or reeled in
 		return
 	drift.tip = _tip_m()
-	drift.downstream = _river.downstream_at(drift.fly)  # it turns as the fly rounds a bend
+	drift.downstream = _river.downstream_at(drift.belly)  # the water that bows the line; it turns on a bend
 	if (_gestures.looped or Input.is_action_just_pressed(Controls.MEND)) and not _fly_taken:
 		drift.mend()
 		if drift.over_mended:
