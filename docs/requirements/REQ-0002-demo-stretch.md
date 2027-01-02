@@ -91,7 +91,7 @@ Walk the whole stretch both ways. Find each trout using only the water (read-the
 * Five trout (three redband, a cutthroat and a brook) each take a lie at least 3 m from the others. Trout are drawn facing into the current at their lie.
 * The camera smooth-scrolls with the angler and looks a little toward the water. HUD text stays fixed on screen.
 * Tests: `river_test` covers the hard bend, every boulder, the eddy (reversed current, a closed loop, zero divergence, the eddy-line seam and lie) and five trout lies. `data_test` validates stretches, `cast_test` and `fishing_test` check casting and mending when the river runs another way, and `smoke_test` plays a catch on the stretch.
-* Not yet: bigger fish taking the better lies, a playthrough catch in two different water types, and a Deck fps check.
+* Built since: bigger fish take the better lies (REQ-0007), and `two_waters_test` lands a trout in the pocket water and another in the pool. Not yet: a Deck fps check.
 
 ## Open questions
 

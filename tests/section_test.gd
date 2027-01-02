@@ -33,6 +33,7 @@ func _initialize() -> void:
 	_test_drop_and_rebuild(sec)
 	_test_lies_across_chunks(sec)
 	_test_long_section(load(UPPER_FALL))
+	_test_painting_in_steps(load(UPPER_FALL))
 	_test_falls_and_bridge(load(UPPER_FALL))
 	_test_scene_streams.call_deferred()
 
@@ -173,6 +174,33 @@ func _test_long_section(st: Stretch) -> void:
 	_check(dry == 0, "the river is wet along its whole centreline, boulders aside (%d dry points)" % dry)
 
 
+## Painting a chunk is spread over frames too: no step stalls one, the bank's
+## image is the same as baking it whole, and there's no ground picture where
+## the water and bank views cover it all.
+func _test_painting_in_steps(st: Stretch) -> void:
+	var sec := SectionField.new()
+	sec.setup(st)
+	var look: BankLook = load("res://data/bank_looks/spring.tres")
+	var key := sec.key_of(sec.centre[sec.centre.size() / 2])
+	var field := sec.chunk(key)
+	var worst := INF
+	var painter: ChunkPainter
+	for again in 3:  # the best of three, so a busy machine doesn't fail it
+		if painter != null:
+			painter.free()
+		painter = ChunkPainter.new(field, sec.chunk_rect(key), true, true, 1, look)
+		var longest := 0.0
+		while not painter.done():
+			var t0 := Time.get_ticks_usec()
+			painter.step(1)
+			longest = maxf(longest, (Time.get_ticks_usec() - t0) / 1000.0)
+		worst = minf(worst, longest)
+	_check(worst <= STEP_MS, "no painting step runs long (worst %.1f ms)" % worst)
+	_check(painter.bank_img.get_data() == BankView.data_image(field, look).get_data(), "the bank painted in rows is the bank baked whole")
+	_check(painter.ground == null, "no ground picture under the water and bank views")
+	painter.free()
+
+
 ## The Upper Fall opens under a waterfall with a footbridge below it: nothing
 ## above the lip can be walked on, fished or cast to; the deck can be walked
 ## across from bank to bank over running water.
@@ -202,6 +230,16 @@ func _test_falls_and_bridge(st: Stretch) -> void:
 	_check(tried > 0 and blocked == tried, "above the lip is no water, no footing and no lies (%d of %d)" % [blocked, tried])
 	var below := lip + fall.down * (Waterfall.FALL_M + 2.0)
 	_check(sec.is_water(below), "the plunge pool below the falls is water")
+	# The lip overhangs the banks; the falling and white water drawn must not.
+	var ends := RiverView.falls_ends(sec, fall)
+	var dry := 0
+	var last := WorldScale.vec_to_px(Vector2(0, Waterfall.FALL_M + fall.foam_m)).y
+	for i in 41:
+		var on_lip := ends[0].lerp(ends[1], i / 40.0)
+		for t in [0.5, 1.0]:
+			dry += 0 if sec.is_water(WorldScale.vec_to_m(on_lip + fall.down * last * t)) else 1
+	_check(dry == 0 and ends[0].distance_to(ends[1]) > 60.0,
+		"the falls are drawn over the river and not the grass (%d dry spots, %.0f px wide)" % [dry, ends[0].distance_to(ends[1])])
 	var mid := bridge.a.lerp(bridge.b, 0.5)
 	_check(sec.is_water(mid) and sec.flow_at(mid).length() > 0.1, "the river runs under the bridge")
 	_check(Footing.can_stand(sec, mid) and Footing.on_deck(sec, mid), "the angler can stand on the deck over the water")

@@ -4,7 +4,7 @@ extends Node2D
 ## colour grade that follows the time of day, cloud shadows drifting with the
 ## wind, lightning in a storm, and rain or snow falling (its WeatherFallView
 ## child). It sits on the Weather canvas layer, above the river and below the
-## debug overlay.
+## HUD (HudLayer) and the debug overlay.
 ##
 ## The fishing node owns the day; main.tscn connects its conditions_changed
 ## here. A change of weather fades in over the look's fade_seconds, and a
@@ -75,10 +75,12 @@ var _label: Node2D
 
 
 func _ready() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = fall_seed
-	sky = SkyLight.new(rng)
-	lightning = LightningModel.new(fall_seed)
+	var carried := sky != null  # take_session()
+	if not carried:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = fall_seed
+		sky = SkyLight.new(rng)
+		lightning = LightningModel.new(fall_seed)
 	_mat.shader = SHADER
 	_fall = WeatherFallView.new(fall_seed)
 	add_child(_fall)
@@ -90,9 +92,18 @@ func _ready() -> void:
 	_label.draw.connect(_draw_label)
 	add_child(_label)
 	_on_look_changed()
-	if conditions != null:
+	if conditions != null and not carried:
 		sky.begin(conditions.slot)
 	_retarget(false)
+
+
+## Carries on from the section the angler left (REQ-0014), before this one
+## joins the tree: the same sky, so the light, the clouds, the wet ground and
+## a storm pick up where they were.
+func take_session(from: WeatherView) -> void:
+	conditions = from.conditions
+	sky = from.sky
+	lightning = from.lightning
 
 
 ## The day changed (a new visit, a new slot, or the debug key). A new slot or
@@ -215,6 +226,6 @@ func _draw_label() -> void:
 	var text := "R2/F2  %s  cloud %.2f" % [WeatherMix.describe(conditions, sky.day_time), sky.cover]
 	var size := get_viewport_rect().size
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	var at := Vector2(size.x - w - 4.0, size.y - 4.0)
+	var at := Vector2(size.x - w - 4.0, size.y - 37.0)  # clear of the catch count and coaching text
 	_label.draw_rect(Rect2(at - Vector2(2.0, FONT_SIZE + 1.0), Vector2(w + 4.0, FONT_SIZE + 4.0)), COL_PANEL)
 	_label.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, COL_TEXT)

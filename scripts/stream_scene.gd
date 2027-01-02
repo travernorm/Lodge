@@ -51,6 +51,14 @@ const BANK_BOTTOM := BANK_BOTTOM_M * WorldScale.PX_PER_M
 
 const ROD_LENGTH := 26.0
 
+## What is drawn over what where a bridge crosses (z), over the ground and the
+## grass at 0: the line on the water, the fly and the fish pass under the deck;
+## the angler, and a line in the air, go over it.
+const Z_ON_WATER := 1
+const Z_DECK := 2
+const Z_ANGLER := 3
+const Z_IN_AIR := 4
+
 var river := _make_river()
 var camera: CameraRig
 ## Where the angler's feet are (px). Tests set it to move him.
@@ -105,7 +113,7 @@ func _enter_tree() -> void:
 		river.build_stretch(stretch)
 	_walker.setup(river, world_size(), true, WorldScale.vec_to_px(stretch.angler_start if arrive_at == Vector2.INF else arrive_at))
 	camera = CameraRig.new()
-	camera.setup(world_size(), _walker.feet, _walker.facing)
+	camera.setup(world_size(), VIEW, _walker.feet, _walker.facing)
 	add_child(camera)
 
 
@@ -122,9 +130,14 @@ func _ready() -> void:
 		_grass.setup(river)
 		move_child(_grass, 1)
 	move_child(_walker, 2 if _grass != null else 1)
+	_view.decks.z_index = Z_DECK
+	_walker.z_index = Z_ANGLER
+	for over: Node in [_cast, get_node_or_null(^"Practice")]:
+		if over != null:
+			over.z_index = Z_IN_AIR
 	if camera != null:
 		camera.make_current()
-		camera.reset_smoothing()
+		camera.settle()
 	if river is SectionField:
 		_setup_streamer()
 	else:
@@ -141,7 +154,7 @@ func _process(delta: float) -> void:
 	var walking: bool = _cast == null or _cast.allows_walking()
 	_walker.step(delta, Controls.move_vector(), walking)
 	if camera != null:
-		camera.follow(_walker.feet, _walker.facing)
+		camera.follow(delta, _walker.feet, _walker.facing, _line_end())
 	if _grass != null:
 		_grass.angler_at(_walker.feet)
 	if _streamer != null:
@@ -151,9 +164,28 @@ func _process(delta: float) -> void:
 			links = []
 			section_exit.emit(link)
 			break
+	if _fishing != null:  # from the deck itself, the line hangs over its edge
+		_fishing.z_index = Z_ANGLER if under_deck(_walker.feet) else Z_ON_WATER
 	_view.tick(delta, visible_rect())
+	_show_rod.call_deferred()
+
+
+## Draws the angler and his rod, once the cast and the fishing (which move the rod)
+## have had their turn this frame: any sooner and the line comes off the rod tip.
+func _show_rod() -> void:
+	var frame: int = _cast.body_frame() if _cast != null else -1
+	_walker.pose_body(frame)
 	_walker.show_rod(rod_tip(), _cast.rod_butt() * ROD_LENGTH if _cast != null else Vector2.ZERO,
-		_cast != null and _cast.shows_arm(), _cast.body_frame() if _cast != null else -1)
+		_cast != null and _cast.shows_arm(), frame,
+		camera.still_at(_walker.feet) if camera != null else Vector2.INF)
+
+
+## The fly on the water or the hooked fish (px), for the camera to keep in view;
+## INF while the line is in or in the air.
+func _line_end() -> Vector2:
+	if _cast == null or _fishing == null or _cast.model.state != CastModel.State.LANDED:
+		return Vector2.INF
+	return _fishing.line_target()
 
 
 ## A streamed section: the streamer draws the ground under everything and hands
@@ -187,7 +219,15 @@ func _setup_streamer() -> void:
 		Rect2(_walker.feet - VIEW, VIEW * 2.0))
 
 
-## The fishing node, so a WorldRoot can carry the day into the next section.
+## The parts that carry on when the angler walks into another section, always
+## in this order (null where the scene has none). Each has a take_session(from),
+## which the WorldRoot calls with its opposite number in the section he left.
+func session_parts() -> Array[Node]:
+	return [get_node_or_null(^"Fishing"), get_node_or_null(^"Cast"), get_node_or_null(^"Practice"),
+		get_node_or_null(^"Weather/WeatherView"), get_node_or_null(^"Grass")]
+
+
+## The fishing node, for tools and tests that play a section.
 func fishing() -> Node:
 	return get_node_or_null(^"Fishing")
 
@@ -211,6 +251,17 @@ func flow_at(p: Vector2) -> Vector2:
 ## Pixel helper over river.is_water() (metres), for screen-space callers.
 func is_water(p: Vector2) -> bool:
 	return river.is_water(WorldScale.vec_to_m(p))
+
+
+## The pixel to draw something at `p` (m) that the camera follows: the fly or a
+## hooked fish glides on screen instead of shaking as the camera keeps up.
+func pixel_at(p: Vector2) -> Vector2:
+	return camera.still_at(WorldScale.vec_to_px(p)) if camera != null else WorldScale.vec_to_px(p)
+
+
+## Whether a bridge deck hides the water at a point on screen (px).
+func under_deck(p: Vector2) -> bool:
+	return Footing.on_deck(river, WorldScale.vec_to_m(p))
 
 
 ## Size of the world in pixels: the stretch, or one screen.

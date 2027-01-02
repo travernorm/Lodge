@@ -223,7 +223,12 @@ Open the debug overlay with View (Create on a PS5 pad). Use it to check that the
 - `tests/smoke_test.gd` verifies every input action exists, loads the main scene, then plays a whole catch through the input system: a cast, the trout rising, the hook set and the fight.
 - `tests/cast_test.gd` tests the cast rhythm on its own: clean casts, false casts adding line, collapses, ticking the grass, tailing loops, early strokes, aim and pick-ups.
 - `tests/recast_test.gd` checks that every new cast, including a pick-up off the water, starts back at Short for every rule set.
+- `tests/camera_test.gd` checks the camera slides only as far as it must, then plays a mended drift and a fight down the Upper Fall with the fly in view throughout.
+- `tests/bend_mend_test.gd` drifts a fly round a bend in the Lower Fall, and into the backwater behind its boulders, and checks that a mend still flips the line upstream.
+- `tests/mend_or_set_test.gd` plays the right stick through input: a loop over the top mends at any speed and never rips the fly off, the same sweep sets the hook once a trout has the fly, a flick sets the hook the same at any frame rate, a dragging fly's wake trails away from the line, and a washed-up fly says so.
+- `tests/wrong_button_test.gd` checks that the wrong button at the wrong moment breaks nothing: every other button mid-fight, reeling in while a fish has the fly, leaving practice with a cast on the water.
 - `tests/cast_rules_test.gd` plays casts under each rule set: no false casts lands Short and five clean ones land Long for every set, the tiered steps, sloppy false casts not climbing, and the tempo rules accepting any steady beat but not a broken one.
+- `tests/reading_time_test.gd` checks that long messages and the catch card stay up long enough to read, and that the card fades when he walks or casts.
 - `tests/caught_fish_test.gd` checks that a landed fish stays out of the water for the session, never rises or bites, and frees its lie, while one that breaks off comes back.
 - `tests/fishing_test.gd` tests the stick gestures (mend loop, hook-set flick), drift and mending, the bite odds (including that 2,000 simulated casts bite at the advertised rate), rises, hook-set timing, and fight outcomes.
 - `tests/river_test.gd` tests the river field's hydraulics: thalweg, conservation, the boulder's cushion, pocket and seams.
@@ -240,6 +245,13 @@ Open the debug overlay with View (Create on a PS5 pad). Use it to check that the
   On a Mac it finds Godot in `/Applications`. Otherwise set `GODOT=/path/to/godot`. Any new `tests/*_test.gd` file is picked up automatically. See [DEVELOPMENT_PROCESS.md](DEVELOPMENT_PROCESS.md) for when to add tests and how changes are checked across systems.
 
 - GitHub Actions runs all of them on every pull request (`.github/workflows/godot-check.yml`).
+- `JOBS=4 tools/run_tests.sh` runs the same tests four at a time.
+- `FAST=1 tools/run_tests.sh` runs the same tests with game time going as fast as the computer can (Godot's `--fixed-fps 60`). With `JOBS=8` the lot takes under half a minute, so use both while working. Do the plain run before the last commit: it plays at real speed, as CI does.
+- `FAST=1 FPS=40 tools/run_tests.sh` runs them at another frame rate. Run 40, 90 and 120 after changing anything timed or a stick gesture: a Steam Deck can be set to 40 or 90 and a Mac screen runs at up to 120. (At 30, `camera_test` counts one harmless one-pixel step as a shake.)
+- `tools/soak.gd` plays by itself with random input and checks things that must always hold (fish in the water, nothing jumps, no fight without a fish): `godot --headless --fixed-fps 60 --path . --script res://tools/soak.gd -- <seed> <game minutes>`.
+- `tools/fight_odds.gd` plays each fish many times with different hands (holding A, half a stick, easing off on runs, slow, backwards) and prints how many are landed, broken off or lost, and how long it takes. Run it before and after changing the fight.
+- `tools/play_day.gd` plays whole days the way a person might (reads the water, casts to rises, mends, sets and fights with human timing) and reports casts, takes, fish landed and the longest wait. Use it to judge pace, difficulty and what tackle is worth: `godot --headless --fixed-fps 60 --path . --script res://tools/play_day.gd -- days=3 seed=1 hands=new rod=graphite_5wt`. A day takes about 20 seconds; days vary a lot, so compare at least 15, with different seeds side by side.
+- `node tools/web_check.mjs` exports the browser build, plays it in Chrome with no window, and fails on a logged error, a frozen screen or frames too slow for 60 a second. It takes about 20 seconds and needs Node 22, Chrome and the web export templates. It can't test a controller.
 - `tools/capture_screenshot.gd` plays a scripted cast and saves screenshots. It needs a display; on a headless Linux machine, wrap it in `xvfb-run`.
 
 ## Web build

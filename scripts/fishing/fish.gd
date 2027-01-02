@@ -105,7 +105,7 @@ static func from_plan(plan: FishPlan, rng: RandomNumberGenerator) -> Fish:
 
 
 ## Back on its lie, holding. A planned fish keeps its lie and length; any
-## other picks a new lie in its habitat, as a new fish. in its habitat, as a new fish.
+## other picks a new lie in its habitat, as a new fish.
 func respawn() -> void:
 	if planned:
 		_hold()
@@ -244,6 +244,12 @@ func leave(landed := false) -> void:
 	state = State.CAUGHT if landed else State.GONE
 	_timer = GONE_TIME
 	pos = lie
+
+
+## The fly is gone (reeled in, or picked up for another cast): back to its lie.
+func let_go() -> void:
+	if state == State.WAITING or state == State.RISING or state == State.TAKEN:
+		_settle()
 
 
 func _settle() -> void:

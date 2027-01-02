@@ -27,17 +27,17 @@ func _init(p_field: RiverField) -> void:
 	var hold := RiverField.HOLD_SPEED * RiverField.WATER_SPEED
 	var has_bend := field.bend.size() == field.cols * field.rows
 	rest.resize(field.cols * field.rows)
-	for j in field.rows:
-		for i in field.cols:
-			var idx := j * field.cols + i
-			var p := field.cell_pos(i, j)
-			if not field.is_water(p) or field.is_solid(p):
-				rest[idx] = 0.0
-				continue
-			var deep := smoothstep(DEPTH.x, DEPTH.y, field.depth[idx])
-			var slow := 1.0 - smoothstep(hold.x, hold.y, field.velocity[idx].length())
-			var outside := maxf(field.bend[idx], 0.0) if has_bend else 0.0
-			rest[idx] = clampf(deep * slow * (COVER_BASE + (1.0 - COVER_BASE) * outside), 0.0, 1.0)
+	rest.fill(0.0)
+	var depth := field.depth
+	for idx in depth.size():
+		if depth[idx] <= DEPTH.x:
+			continue  # dry or too shallow; checked first because it's most of the grid
+		var slow := 1.0 - smoothstep(hold.x, hold.y, field.velocity[idx].length())
+		if slow <= 0.0 or not field.is_water(field.cell_pos(idx % field.cols, idx / field.cols)):
+			continue
+		var deep := smoothstep(DEPTH.x, DEPTH.y, depth[idx])
+		var outside := maxf(field.bend[idx], 0.0) if has_bend else 0.0
+		rest[idx] = clampf(deep * slow * (COVER_BASE + (1.0 - COVER_BASE) * outside), 0.0, 1.0)
 
 
 ## Resting score at p (m), 0 on land.

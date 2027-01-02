@@ -44,3 +44,9 @@ func area(_world: Rect2) -> Rect2:
 ## GrassField has already checked it's land.
 func grows_at(p: Vector2, _from_water: float) -> bool:
 	return contains(p)
+
+
+## How far from the water (m) grows_at() still depends on the distance to it. 0
+## when it doesn't: an oval grows wherever it lies.
+func water_reach() -> float:
+	return 0.0

@@ -32,6 +32,9 @@ const DRAW_PX := 24.0
 const COL_ROD := Color("e8d8a8")
 ## How far he walks (screen px) in one full cycle of the walk frames (two steps).
 const WALK_CYCLE_PX := 32.0
+## He turns to the way he has gone over about this far (px), so stepping round a
+## notch in the bank doesn't flick him between two views.
+const TURN_PX := 8.0
 ## The cutout forearm (version B), elbow to hand, in screen px.
 const FOREARM_PX := 6.0
 const ROD_STEPS := 8
@@ -44,6 +47,7 @@ const ROD_STEPS := 8
 var _facing := FlyView.Facing.NORTH
 var _feet := Vector2.ZERO
 var _shown := false
+var _heading := Vector2.ZERO  # the way he has been walking lately
 var _walked := 0.0  # px since he started walking; 0 while standing
 var _hand := Vector2.ZERO
 var _tip := Vector2.ZERO
@@ -88,20 +92,29 @@ static func add_to(parent: Node) -> AnglerView:
 ## bends it; ZERO draws it straight. `arm` shows the cutout forearm along it.
 ## `body` and `body_frame` show that frame of a cast sheet (one row per view)
 ## instead of the idle view.
+## `walking_at` is the whole pixel to draw him at while he walks, if the camera
+## following him says so; standing, he stays on his own pixel of ground.
 func show_angler(feet: Vector2, toward: Vector2, hand: Vector2, tip: Vector2,
-		butt := Vector2.ZERO, arm := false, body: Texture2D = null, body_frame := -1) -> void:
+		butt := Vector2.ZERO, arm := false, body: Texture2D = null, body_frame := -1,
+		walking_at := Vector2.INF) -> void:
 	var step := feet - _feet if _shown else Vector2.ZERO
 	_feet = feet
 	_shown = true
 	if step.length() > 0.001:
+		_heading = _heading.lerp(step.normalized(), minf(1.0, step.length() / TURN_PX) if is_walking() else 1.0)
 		_walked += step.length()
-		_facing = FlyView.facing_for(step)
+		_facing = FlyView.facing_for(_heading)
 	else:
 		_walked = 0.0
 		_facing = FlyView.facing_for(toward)
-	position = feet.floor()
-	_hand = hand.floor() - position
-	_tip = tip.floor() - position
+	if is_walking() and walking_at != Vector2.INF:
+		position = walking_at
+		_hand = (hand - feet).floor()
+		_tip = (tip - feet).floor()
+	else:
+		position = feet.floor()
+		_hand = hand.floor() - position
+		_tip = tip.floor() - position
 	_butt = butt
 	_body = body if body_frame >= 0 else null
 	_body_frame = body_frame if _body != null else -1

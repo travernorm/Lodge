@@ -25,6 +25,8 @@ const COL_PANEL := Color(0, 0, 0, 0.55)
 const COL_TEXT := Color("f4efe0")
 ## Clumps this close in front of the angler's feet (m, across and down) draw over him.
 const FRONT_REACH_M := Vector2(1.6, 1.5)
+## Their layer: over the angler (the stream scene's Z_ANGLER).
+const FRONT_Z := 4
 ## The debug overlay's Grass view (its View.GRASS; playthrough_test checks they match).
 const DEBUG_VIEW := 4
 ## Placeholder clumps: how many blades, and how many different clumps.
@@ -43,6 +45,8 @@ var wind := Wind.new()
 var push := GrassField.Push.LEAN
 
 var _day: Conditions
+## The wind and the variant came from another section (take_session()).
+var _carried := false
 var _angler := Vector2.INF
 var _panel := false
 var _front: Node2D
@@ -53,11 +57,19 @@ var _placeholders: Array[Texture2D] = []
 
 func _ready() -> void:
 	_front = Node2D.new()
-	_front.z_index = 1
+	_front.z_index = FRONT_Z
 	_front.draw.connect(_draw_front)
 	add_child(_front)
-	if look != null:
+	if look != null and not _carried:
 		push = look.push
+
+
+## Carries on from the section the angler left (REQ-0014), before this one
+## joins the tree: the same wind and the variant on trial.
+func take_session(from: GrassView) -> void:
+	wind = from.wind
+	push = from.push
+	_carried = true
 
 
 ## Grows the grass for the river's patches. Called once by the stream scene.
@@ -71,6 +83,8 @@ func setup(river: RiverField) -> void:
 			_placeholders.append(_bake_placeholder(k))
 	if not river is SectionField:
 		field = GrassField.grow(river, look, _rng, maxi(look.clumps.size(), PLACEHOLDERS))
+	if _carried:
+		return
 	wind = Wind.new(_rng)
 	wind.ease_seconds = look.wind_ease_seconds
 	wind.gust_size_m = look.gust_size_m

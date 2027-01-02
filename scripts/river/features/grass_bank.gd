@@ -23,3 +23,7 @@ func area(world: Rect2) -> Rect2:
 
 func grows_at(_p: Vector2, from_water: float) -> bool:
 	return from_water <= width_m
+
+
+func water_reach() -> float:
+	return width_m

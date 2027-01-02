@@ -44,13 +44,15 @@ var _cells := PackedVector3Array()
 var _rests := PackedByteArray()
 ## Running total of score², for picking better lies more often.
 var _cumulative := PackedFloat32Array()
-## Per candidate cell: its water type (WaterTypeRules.WaterType).
-var _types := PackedByteArray()
 ## Per reach: its cells (indices into _cells), their running score² totals, and
 ## its length (m) inside the map.
 var _reach_cells: Array[PackedInt32Array] = []
 var _reach_cumulative: Array[PackedFloat32Array] = []
 var _reach_len := PackedFloat32Array()
+## The centreline points the lies here can be nearest to (indices), and the one
+## reach they are all in, or -1 when they span more.
+var _near_points := PackedInt32Array()
+var _only_reach := -1
 ## Stocking one area of a section rather than the whole stretch.
 var _area_mode := false
 
@@ -70,11 +72,16 @@ func _init(p_stretch: Stretch, field: RiverField, p_calendar: Calendar,
 	var bounds := area if area.has_area() else Rect2(Vector2.ZERO, stretch.size_m)
 	_area_mode = area.has_area()
 	_measure_reaches(field, bounds)
+	_near_points = field.centre_points_by(bounds)
+	if not _near_points.is_empty() and _reach_index(_near_points[0]) == _reach_index(_near_points[-1]):
+		_only_reach = _reach_index(_near_points[0])
 	var total := 0.0
+	var lie := field.lie
+	var rest := resting.rest
 	for j in field.rows:
 		for i in field.cols:
 			var idx := j * field.cols + i
-			var score := maxf(field.lie[idx], resting.rest[idx])
+			var score := maxf(lie[idx], rest[idx])
 			if score < MIN_LIE_SCORE:
 				continue
 			var p := field.cell_pos(i, j)
@@ -82,8 +89,7 @@ func _init(p_stretch: Stretch, field: RiverField, p_calendar: Calendar,
 				var reach := _reach_at(field, p)
 				var k := _cells.size()
 				_cells.append(Vector3(p.x, p.y, score))
-				_types.append(WaterTypes.at(field, water_rules, p))
-				_rests.append(1 if resting.rest[idx] > field.lie[idx] else 0)
+				_rests.append(1 if rest[idx] > lie[idx] else 0)
 				total += score * score
 				_cumulative.append(total)
 				var cells_here := _reach_cells[reach]
@@ -111,7 +117,9 @@ func _measure_reaches(field: RiverField, bounds: Rect2) -> void:
 
 
 func _reach_at(field: RiverField, p: Vector2) -> int:
-	return 0 if field.centre.is_empty() else _reach_index(field.nearest_centre(p))
+	if field.centre.is_empty() or _only_reach >= 0:
+		return maxi(_only_reach, 0)
+	return _reach_index(field.nearest_centre(p, _near_points))
 
 
 func _reach_index(k: int) -> int:
@@ -151,9 +159,10 @@ func generate(c: Conditions, rng: RandomNumberGenerator) -> Array[FishPlan]:
 	ranks.sort_custom(func(a: float, b: float) -> bool: return a > b)
 	for n in keyed.size():
 		var k := int(keyed[n].x)
-		var type := _types[k]
+		var lie := Vector2(_cells[k].x, _cells[k].y)
+		var type := WaterTypes.at(resting.field, water_rules, lie)
 		var sp := pick_species_for(entries, type, water_rules.stray_weight, species_rng)
-		var plan := FishPlan.new(sp, length_at(sp, ranks[n]), Vector2(_cells[k].x, _cells[k].y), _cells[k].z, activity(sp, c), type)
+		var plan := FishPlan.new(sp, length_at(sp, ranks[n]), lie, _cells[k].z, activity(sp, c), type)
 		plan.resting = _rests[k] == 1
 		out.append(plan)
 	out.sort_custom(func(a: FishPlan, b: FishPlan) -> bool: return a.length_in > b.length_in)

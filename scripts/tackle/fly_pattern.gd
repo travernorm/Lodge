@@ -32,3 +32,7 @@ func kinds_text() -> String:
 			kinds.append(insect.kind)
 	return ", ".join(kinds)
 
+
+## "a Royal Wulff", "an Elk Hair Caddis", for the catch card.
+func name_with_article() -> String:
+	return ("an " if display_name.left(1).to_upper() in ["A", "E", "I", "O", "U"] else "a ") + display_name

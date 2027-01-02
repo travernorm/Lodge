@@ -25,8 +25,8 @@ The latest `main` is published at **https://travernorm.github.io/Lodge/** after 
 
 ## How to cast
 
-1. **Hold L.** The back cast unrolls behind you and the meter by the angler fills. A light rumble "tug" marks the moment the line straightens, and the fill turns green.
-2. **Press R while still holding L, then let go of L.** That slight overlap (about 20 to 200 ms) shoots the forward cast. Letting go of L before pressing R collapses the cast. Holding both too long throws a tailing loop, or a wind knot if you really hang on.
+1. **Hold L** (L1, or Q on a keyboard). The back cast unrolls behind you and the meter by the angler fills. A light rumble "tug" marks the moment the line straightens, and the fill turns green.
+2. **Press R** (R1 / E) **while still holding L, then let go of L.** That slight overlap (about 20 to 200 ms) shoots the forward cast. Letting go of L before pressing R collapses the cast. Holding both too long throws a tailing loop, or a wind knot if you really hang on.
 3. **Hold R.** The line unrolls forward over the water. Then either:
    - **overlap back into L** for a false cast. Each clean false cast shoots more line (the dotted cross shows where it would land), or
    - **let go of R** to deliver the fly.
@@ -39,7 +39,7 @@ The longer the line, the longer each stroke needs, just like a real cast. Stroke
 
 ![Practice mode: Short / Middle / Long target, the distance ruler, results and the stroke log](docs/screenshots/practice-mode.png)
 
-Press **T** (or click the **left stick, L3**) for practice mode. Fish stop biting, and a target ring asks for a **Short**, **Middle** or **Long** cast in turn. The faint ruler by the rod marks where each distance band starts. Each landing is scored as a hit or a miss, the fly reels itself in, and the next target comes up. Press **T / L3** again to go back to fishing.
+Press **T** (or click the **left stick, L3**) for practice mode. Fish stop biting, and a target ring asks for a **Short**, **Middle** or **Long** cast in turn (Long only with a rod that reaches that far). The faint ruler by the rod marks where each distance band starts. Each landing is scored as a hit or a miss, the fly reels itself in, and the next target comes up. Press **T / L3** again to go back to fishing.
 
 The angler's cast animation is a feel experiment with four looks, named under the practice header: **Off** (today's three rod poses), **A: rod sweep** (the rod sweeps through each stroke and bends under the line), **B: cutout arm** (a cutout forearm and the rod snap together to a few fixed angles; the arm is a stand-in until there's PixelLab art) and **C: whole body** (the angler's whole body casts, frames from the Blender rig, with A's rod sweep; stand-in frames until the PixelLab pass). The game starts on C, where the line in the air waits a moment (the line lag) before following the rod, then catches up so it still straightens on the beat. In practice mode, with the line in, press **Square / M** for the next look (C steps through line lags of 0, 80 and 160 ms first, starting on 80); the look stays when you leave practice, and it never changes where the fly lands. The angles, bend and line lags are in `data/cast_looks/default.tres`.
 
@@ -69,7 +69,7 @@ A fish longer than the rod's rating pulls the line tighter, so it snaps the tipp
 
 ## How to fish
 
-For now the stream holds **one Redband Rainbow**, holding in a good lie at the head of the pool (usually the slack pocket behind the boulder), and Dad's fly box holds **four flies**: a Parachute Adams (mayflies), an Elk Hair Caddis, a Royal Wulff (an attractor) and a Pale Morning Dun. The fly box in the bottom left shows a picture of the tied-on fly, and on the water the fly faces you, its head up the line. Press **Y** (or **F**) while reeled in to tie on the next one. Watch for the rings where it rises on its own to find it.
+The game starts in the **Upper Fall**, below the waterfall and the footbridge, and you can fish it from both banks. Trout (redband, cutthroat and brook) hold in the good lies along it: slack pockets behind boulders, eddies and seams. Dad's fly box holds **four flies**: a Parachute Adams (mayflies), an Elk Hair Caddis, a Royal Wulff (an attractor) and a Pale Morning Dun. The fly box in the bottom left shows a picture of the tied-on fly, and on the water the fly faces you, its head up the line. Press **Y** (or **F**) while reeled in to tie on the next one. Watch for the rings where it rises on its own to find it.
 
 1. **Drift the fly past the fish.** A trout judges the fly as it drifts within about 1 m of it, once per pass. The odds show at the top of the screen, for example `(Lane 20 + Delicate 20 + No drag 20) × PMD 1 = 60%`:
    - **Lane (20%):** the fly came through the fish's window at all.
@@ -149,6 +149,14 @@ tools/import_content.gd     Checks the sheets and writes them into data/ (see TO
 scripts/debug_overlay.gd    Bumper timeline, stick readouts, rumble test
 tools/setup_input_map.gd    Source of truth for the input map (regenerates project.godot)
 tools/capture_screenshot.gd Plays a scripted catch and saves screenshots
+tools/demo_upper_fall.gd    Plays a catch from the far bank of the Upper Fall, for the nightly video
+tools/demo_walk_down.gd     Walks from the Upper Fall into the Lower Fall in the rain, for the nightly video
+tools/demo_long_drift.gd    Mends a long drift with stick loops, camera and wake on show, for the nightly video
+tools/demo_cast_hints.gd    Fumbles a cast two ways, then casts, to show the hints, for the nightly video
+tools/demo_sound_mockup.gd  Plays a catch with stand-in sounds, to judge REQ-0022 (none are in the game)
+tools/fight_odds.gd         How fights end for different hands: landed, broken off, hook thrown
+tools/first_cast.gd         Shows what a newcomer sees: the reply to each first press, and how their casts land
+tools/soak.gd               Plays by itself with random input and reports anything that breaks
 tools/capture_weather.gd    Saves a screenshot of a chosen weather, time of day and lightning
 tools/make_weather_sprites.py Writes the rain, snow and splash sheets in assets/weather/
 tests/smoke_test.gd         Headless check: a scripted cast, drift, hook set and fight end in a catch
@@ -158,6 +166,11 @@ tests/fishing_test.gd       Headless tests for gestures, drift, rises, hook sets
 tests/river_test.gd         Headless tests for the river's hydraulics (thalweg, conservation, boulder)
 tests/data_test.gd          Contract checks across data files, scene wiring and the input map
 tests/playthrough_test.gd   Integration playthrough across casting, fishing, practice and debug views
+tests/upper_fall_play_test.gd Fights from both banks of the Upper Fall, the HUD layer and the debug views
+tests/camera_test.gd        The camera keeps a drifting fly and a hooked fish in view
+tests/mend_or_set_test.gd   Stick loops that mend, sweeps that set the hook, the drag wake, washed-up flies
+tests/two_waters_test.gd    A catch in the pocket water and one in the pool of the demo stretch
+tests/wrong_button_test.gd   Every other button mid-fight, reeling in mid-take, leaving practice early
 tools/run_tests.sh          Runs every test the way CI does
 export_presets.cfg          Linux x86_64 export for Steam Deck
 docs/TOOLING.md             Tools, Steam Deck testing, conventions

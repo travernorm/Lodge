@@ -12,7 +12,6 @@ extends Node2D
 ## How the rod and arm move through the cast (a feel experiment, CastLook).
 @export var look: CastLook = preload("res://data/cast_looks/default.tres")
 
-const FEEDBACK_SECONDS := 1.8
 const AIM_SPEED := 1.6  # aim units per second at full stick
 const BACK_CAST_SCALE := 0.3  # the back cast is foreshortened: it's behind and above you
 const LINE_HEIGHT := 12.0  # px the airborne line floats above its shadow
@@ -25,14 +24,13 @@ const COL_LINE_WET := Color("d8cfa6")
 const COL_SHADOW := Color(0, 0, 0, 0.22)
 const COL_FLY := Color("d9563a")
 const COL_FLY_POST := Color("ffffff")
-const COL_TARGET := Color(1, 1, 1, 0.45)
+const COL_TARGET := Color(1, 1, 1, 0.85)
+const COL_TARGET_EDGE := Color(0, 0, 0, 0.5)  # so it reads on white water too
 const COL_METER_BG := Color(0, 0, 0, 0.55)
 const COL_METER_FILL := Color("f4efe0")
 const COL_METER_OK := Color(0.56, 0.82, 0.42, 0.45)
 const COL_METER_PERFECT := Color("8fd16a")
 const COL_TEXT := Color("f4efe0")
-const COL_TEXT_GOOD := Color("b8e68f")
-const COL_TEXT_BAD := Color("f2a65a")
 const COL_RING := Color(1, 1, 1, 0.8)
 
 var model: CastModel
@@ -57,6 +55,7 @@ var _flight_to := Vector2.ZERO
 var _tugged_stroke := -1.0
 var _snagged := false
 var _fly_view: FlyView
+var _hud: Node2D
 ## The line's end as last drawn, where it hung as this stroke began, and when (look C).
 var _line_last := Vector2.ZERO
 var _line_from := Vector2.ZERO
@@ -66,10 +65,12 @@ var _line_phase := -1.0
 func _ready() -> void:
 	add_to_group(&"cast")
 	_fly_view = FlyView.add_to(self)
+	_hud = HudLayer.add_to(self, _draw_hud)
 	_stream = get_parent() as Node2D
 	_fishing = _stream.get_node_or_null(^"Fishing")
 	model = CastModel.new(tuning, 0, rules)
-	trial = CastLookTrial.new(look)
+	if trial == null:
+		trial = CastLookTrial.new(look)
 	model.feedback.connect(show_message)
 	model.delivered.connect(_on_delivered)
 	model.landed.connect(_on_landed)
@@ -83,6 +84,8 @@ func _process(delta: float) -> void:
 		var stick := Controls.move_vector().rotated(-model.facing_angle)
 		model.aim = clampf(model.aim + stick.x * AIM_SPEED * delta, -1.0, 1.0)
 	elif model.state == CastModel.State.IDLE:
+		if Input.is_action_just_pressed(Controls.CAST_FORWARD) and _time - _feedback_at > HudLayer.MESSAGE_SECONDS:
+			show_message("Start with L1 / Q. Hold it for the back cast.", 0.5)
 		model.aim = move_toward(model.aim, 0.0, delta * 2.0)
 		if _stream.has_method(&"facing_angle"):
 			model.facing_angle = _stream.facing_angle()
@@ -99,6 +102,14 @@ func _process(delta: float) -> void:
 	model.update(_time, r, Input.is_action_pressed(Controls.CAST_FORWARD))
 	_tug()
 	queue_redraw()
+	_hud.queue_redraw()
+
+
+## Carries on from the section the angler left (REQ-0014), before this one
+## joins the tree: the same casting rule set and cast look.
+func take_session(from: Node) -> void:
+	rules = from.rules
+	trial = from.trial
 
 
 ## Whether the angler can walk. The line has to be reeled in first.
@@ -218,10 +229,11 @@ func _on_delivered(offset: Vector2, _quality: float) -> void:
 func _on_landed(presentation: String, quality: float) -> void:
 	fly_pos = _flight_to
 	_ring_size = lerpf(11.0, 3.0, quality)
-	_rings.append(Vector3(fly_pos.x, fly_pos.y, _time))
+	if not _stream.under_deck(fly_pos):
+		_rings.append(Vector3(fly_pos.x, fly_pos.y, _time))
 	if not _stream.is_water(fly_pos):
 		_snagged = true
-		show_message("Snagged on the bank. Press B to reel in.", 0.0)
+		show_message("Snagged. Reel in: B / Circle / Backspace.", 0.0)
 		Controls.rumble(0.4, 0.0, 0.12)
 		return
 	show_message("%s landing. %d px out." % [presentation, roundi(fly_pos.distance_to(_stream.rod_tip()))], quality)
@@ -240,9 +252,9 @@ func _draw() -> void:
 		_line_from = _line_last
 	match model.state:
 		CastModel.State.BACK, CastModel.State.GAP, CastModel.State.BACK_TO_FORWARD:
-			_draw_back_cast(tip)
+			_draw_stroke(tip, true)
 		CastModel.State.FORWARD, CastModel.State.FORWARD_TO_BACK:
-			_draw_forward_cast(tip)
+			_draw_stroke(tip, false)
 		CastModel.State.FLIGHT:
 			_draw_flight(tip)
 		CastModel.State.LANDED:
@@ -250,14 +262,13 @@ func _draw() -> void:
 				_draw_on_water(tip)
 	_draw_rings()
 	if model.is_busy():
-		_draw_target(tip)
-		_draw_meter()
-	_draw_feedback()
+		_draw_target()
 
 
-## Where the end of the forward line is at a given unroll fraction.
+## Where the end of the forward line is at a given unroll fraction: it unrolls
+## from the drawn rod tip to the aim marker.
 func _line_end(tip: Vector2, unroll: float) -> Vector2:
-	return tip + model.aim_direction() * WorldScale.to_px(model.line_out) * clampf(unroll, 0.05, 1.0)
+	return tip.lerp(aim_point(), clampf(unroll, 0.05, 1.0))
 
 
 ## The line's end: `target` once unrolled `u` of the way, travelling there from
@@ -267,27 +278,16 @@ func _lagged_end(target: Vector2, u: float) -> Vector2:
 	return _line_last
 
 
-func _draw_back_cast(tip: Vector2) -> void:
-	var p := model.stroke_progress() if model.state == CastModel.State.BACK else 1.0
+## The line behind him on the back cast, or out ahead on the forward cast.
+func _draw_stroke(tip: Vector2, back: bool) -> void:
+	var p := model.stroke_progress() if model.state == (CastModel.State.BACK if back else CastModel.State.FORWARD) else 1.0
 	var u := trial.line_unroll(p, model.phase_ideal)
-	var dir := -model.aim_direction()
-	var reach := WorldScale.to_px(model.line_out) * BACK_CAST_SCALE * clampf(u, 0.1, 1.0)
-	var end := _lagged_end(tip + dir * reach, u)
+	var behind := -model.aim_direction() * WorldScale.to_px(model.line_out) * BACK_CAST_SCALE * clampf(u, 0.1, 1.0)
+	var end := _lagged_end(tip + behind if back else _line_end(tip, u), u)
 	# Late: the line sinks toward the grass.
 	var lateness := maxf(0.0, (p - 1.0) * model.phase_ideal / tuning.drop_time)
 	var height := LINE_HEIGHT * (1.0 - clampf(lateness, 0.0, 1.0))
-	var loop := (1.0 - clampf(u, 0.0, 1.0)) * 6.0
-	_draw_airborne_line(tip, end, height, loop)
-
-
-func _draw_forward_cast(tip: Vector2) -> void:
-	var p := model.stroke_progress() if model.state == CastModel.State.FORWARD else 1.0
-	var u := trial.line_unroll(p, model.phase_ideal)
-	var end := _lagged_end(_line_end(tip, u), u)
-	var lateness := maxf(0.0, (p - 1.0) * model.phase_ideal / tuning.drop_time)
-	var height := LINE_HEIGHT * (1.0 - clampf(lateness, 0.0, 1.0))
-	var loop := (1.0 - clampf(u, 0.0, 1.0)) * 8.0
-	_draw_airborne_line(tip, end, height, loop)
+	_draw_airborne_line(tip, end, height, (1.0 - clampf(u, 0.0, 1.0)) * (6.0 if back else 8.0))
 
 
 func _draw_flight(tip: Vector2) -> void:
@@ -336,18 +336,25 @@ func _draw_fly(p: Vector2) -> void:
 	draw_rect(Rect2(q + Vector2(0, -1), Vector2(1, 1)), COL_FLY_POST)
 
 
-func _draw_target(tip: Vector2) -> void:
-	var p := (tip + model.aim_direction() * WorldScale.to_px(model.line_out)).floor()
-	for o in [Vector2(-3, 0), Vector2(2, 0), Vector2(0, -3), Vector2(0, 2)]:
+## Where the line out now would put the fly down: measured as the landing is, not
+## from the drawn rod tip, which swings with the cast look.
+func aim_point() -> Vector2:
+	return _release_tip() + model.aim_direction() * WorldScale.to_px(model.line_out)
+
+
+func _draw_target() -> void:
+	var p := aim_point().floor()
+	for o: Vector2 in [Vector2(-3, 0), Vector2(2, 0), Vector2(0, -3), Vector2(0, 2)]:
+		draw_rect(Rect2(p + o, Vector2(1, 1)).grow(1), COL_TARGET_EDGE)
 		draw_rect(Rect2(p + o, Vector2(1, 1)), COL_TARGET)
 
 
 ## Vertical timing meter beside the angler. It fills during each stroke; switch
 ## bumpers while the fill is in the green band.
 func _draw_meter() -> void:
-	var origin: Vector2 = (_stream.angler_pos + Vector2(-12, -26)).floor()
+	var origin: Vector2 = (_stream.angler_pos - _stream.screen_origin() + Vector2(-12, -26)).floor()
 	var rect := Rect2(origin, METER_SIZE)
-	draw_rect(rect.grow(1), COL_METER_BG)
+	_hud.draw_rect(rect.grow(1), COL_METER_BG)
 	var stroke := model.state == CastModel.State.BACK or model.state == CastModel.State.FORWARD
 	var ideal := model.phase_ideal if model.phase_ideal > 0.0 else model.ideal_stroke_time()
 	_meter_band(rect, 1.0, model.ok_window() / ideal, COL_METER_OK)
@@ -357,9 +364,9 @@ func _draw_meter() -> void:
 		var h := roundf(METER_SIZE.y * p)
 		var in_zone := absf(model.stroke_progress() - 1.0) * ideal <= model.perfect_window()
 		var col := COL_METER_PERFECT if in_zone else COL_METER_FILL
-		draw_rect(Rect2(rect.position + Vector2(1, METER_SIZE.y - h), Vector2(METER_SIZE.x - 2, h)), col)
+		_hud.draw_rect(Rect2(rect.position + Vector2(1, METER_SIZE.y - h), Vector2(METER_SIZE.x - 2, h)), col)
 	var label := "L" if model.state in [CastModel.State.BACK, CastModel.State.GAP] else "R"
-	draw_string(ThemeDB.fallback_font, origin + Vector2(-1, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_TEXT)
+	_hud.draw_string(ThemeDB.fallback_font, origin + Vector2(-1, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COL_TEXT)
 
 
 func _meter_band(rect: Rect2, center: float, half_width: float, color: Color) -> void:
@@ -367,7 +374,7 @@ func _meter_band(rect: Rect2, center: float, half_width: float, color: Color) ->
 	var bottom := clampf((center - half_width) / METER_SPAN, 0.0, 1.0)
 	var y0 := rect.position.y + METER_SIZE.y * (1.0 - top)
 	var y1 := rect.position.y + METER_SIZE.y * (1.0 - bottom)
-	draw_rect(Rect2(rect.position.x, roundf(y0), METER_SIZE.x, maxf(1.0, roundf(y1 - y0))), color)
+	_hud.draw_rect(Rect2(rect.position.x, roundf(y0), METER_SIZE.x, maxf(1.0, roundf(y1 - y0))), color)
 
 
 func _draw_rings() -> void:
@@ -384,16 +391,8 @@ func _draw_rings() -> void:
 	_rings = alive
 
 
-func _draw_feedback() -> void:
-	var age := _time - _feedback_at
-	if age > FEEDBACK_SECONDS or _feedback == "":
-		return
-	var col := COL_TEXT_GOOD if _feedback_quality >= 0.85 else (COL_TEXT if _feedback_quality >= 0.5 else COL_TEXT_BAD)
-	col.a = clampf((FEEDBACK_SECONDS - age) / 0.4, 0.0, 1.0)
-	var font := ThemeDB.fallback_font
-	var width := font.get_string_size(_feedback, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	var pos := Vector2(roundf((_stream.VIEW.x - width) * 0.5), _stream.VIEW.y - 24)
-	draw_set_transform(_stream.screen_origin())  # HUD: fixed on screen
-	draw_rect(Rect2(pos + Vector2(-3, -8), Vector2(width + 6, 10)), Color(0, 0, 0, 0.5 * col.a))
-	draw_string(font, pos, _feedback, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
-	draw_set_transform(Vector2.ZERO)
+## Above the weather, so the meter and the words read at night.
+func _draw_hud() -> void:
+	if model.is_busy():
+		_draw_meter()
+	HudLayer.draw_message(_hud, _stream.VIEW, _feedback, _feedback_quality, _time - _feedback_at)

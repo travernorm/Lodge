@@ -2,7 +2,7 @@ class_name Footing
 extends RefCounted
 ## Where the angler can stand (REQ-0014): on dry land, or on something that
 ## carries him over the water, like a bridge deck; never in the water (wading
-## comes with REQ-0015) and never on anything solid (a boulder, a cliff above
+## comes with its own REQ) and never on anything solid (a boulder, a cliff above
 ## a waterfall). Metres.
 
 
