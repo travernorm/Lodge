@@ -219,6 +219,7 @@ func _process(delta: float) -> void:
 		if f == hooked:
 			continue
 		_on_fish_event(f, f.update(delta, drift.fly, on_water))
+	_card_at = FishingHud.card_since(_card_lines, _card_at, _time, not _cast.allows_walking() or Controls.move_vector() != Vector2.ZERO)
 	queue_redraw()
 	_hud.queue_redraw()
 
@@ -444,11 +445,7 @@ func _land_fish() -> void:
 	catches.append(record)
 	if _generator != null:
 		caught_log.mark(_generator.stretch, hooked.lie, day_seed)
-	_card_lines = PackedStringArray([
-		hooked.species.display_name,
-		"%.1f in  on %s" % [hooked.length_in, current_fly().name_with_article()],
-		hooked.species.description,
-	])
+	_card_lines = FishingHud.card_lines(hooked, current_fly())
 	_card_at = _time
 	Controls.rumble(0.4, 0.4, 0.12)
 	_end_fight("Landed it! Released to fight another day.", 1.0, true)

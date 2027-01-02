@@ -11,7 +11,12 @@ extends CanvasLayer
 
 const LAYER := 7
 
+## The least a message stays up; a long one stays as long as it takes to read.
 const MESSAGE_SECONDS := 1.8
+## Characters a second people read comfortably while watching something else:
+## what film subtitles are timed to.
+const READING_SPEED := 17.0
+const FADE_SECONDS := 0.4
 const COL_TEXT := Color("f4efe0")
 const COL_TEXT_GOOD := Color("b8e68f")
 const COL_TEXT_BAD := Color("f2a65a")
@@ -28,13 +33,19 @@ static func add_to(parent: Node, painter: Callable) -> Node2D:
 	return page
 
 
+## How long (s) words need to stay up: `least`, or the time it takes to read them.
+static func reading_seconds(characters: int, least: float) -> float:
+	return maxf(least, characters / READING_SPEED)
+
+
 ## The coaching line at the bottom of the screen. `age` is seconds since it
 ## was said; quality 0 to 1 picks its colour.
 static func draw_message(ci: CanvasItem, view: Vector2, text: String, quality: float, age: float) -> void:
-	if age > MESSAGE_SECONDS or text == "":
+	var left := reading_seconds(text.length(), MESSAGE_SECONDS) - age
+	if left < 0.0 or text == "":
 		return
 	var col := COL_TEXT_GOOD if quality >= 0.85 else (COL_TEXT if quality >= 0.5 else COL_TEXT_BAD)
-	col.a = clampf((MESSAGE_SECONDS - age) / 0.4, 0.0, 1.0)
+	col.a = clampf(left / FADE_SECONDS, 0.0, 1.0)
 	var font := ThemeDB.fallback_font
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 	var pos := Vector2(roundf((view.x - width) * 0.5), view.y - 24)

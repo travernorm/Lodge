@@ -227,6 +227,7 @@ Open the debug overlay with View (Create on a PS5 pad). Use it to check that the
 - `tests/mend_or_set_test.gd` plays the right stick through input: a loop over the top mends at any speed and never rips the fly off, the same sweep sets the hook once a trout has the fly, a flick sets the hook the same at any frame rate, a dragging fly's wake trails away from the line, and a washed-up fly says so.
 - `tests/wrong_button_test.gd` checks that the wrong button at the wrong moment breaks nothing: every other button mid-fight, reeling in while a fish has the fly, leaving practice with a cast on the water.
 - `tests/cast_rules_test.gd` plays casts under each rule set: no false casts lands Short and five clean ones land Long for every set, the tiered steps, sloppy false casts not climbing, and the tempo rules accepting any steady beat but not a broken one.
+- `tests/reading_time_test.gd` checks that long messages and the catch card stay up long enough to read, and that the card fades when he walks or casts.
 - `tests/caught_fish_test.gd` checks that a landed fish stays out of the water for the session, never rises or bites, and frees its lie, while one that breaks off comes back.
 - `tests/fishing_test.gd` tests the stick gestures (mend loop, hook-set flick), drift and mending, the bite odds (including that 2,000 simulated casts bite at the advertised rate), rises, hook-set timing, and fight outcomes.
 - `tests/river_test.gd` tests the river field's hydraulics: thalweg, conservation, the boulder's cushion, pocket and seams.
