@@ -69,6 +69,10 @@ func _run() -> void:
 	await _wait(0.5)
 	await _save("caught")
 	await _wait(3.2)
+	Input.action_press(&"move_down")  # walking off puts the card away
+	await _wait(0.4)
+	Input.action_release(&"move_down")
+	await _wait(0.4)
 	for label: String in ["controls", "water", "types"]:
 		_press(&"toggle_debug")
 		await _wait(0.1 if label == "controls" else 1.5)
