@@ -37,8 +37,9 @@ var fly := Vector2.ZERO
 var belly := Vector2.ZERO
 var line_length := 0.0
 ## Which way is downstream here (unit vector): the bow is measured along it and
-## a mend flips the belly back against it. The fishing controller sets it from
-## the current where the fly lands; the test screen's river runs +x.
+## a mend flips the belly back against it. The fishing controller keeps it to
+## the current at the fly, so a mend round a bend still goes upstream; the test
+## screen's river runs +x.
 var downstream := Vector2.RIGHT
 ## 0 = drag-free drift, 1 = the fly is skating.
 var drag := 0.0

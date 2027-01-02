@@ -244,7 +244,6 @@ func _on_landed(_presentation: String, _quality: float) -> void:
 	drift.start(_tip_m(), at)  # before the phase: until then the rod points at this landing
 	phase = Phase.DRIFT
 	_fly_taken = false
-	drift.downstream = _river.downstream_at(at)
 	var presentation: String = _cast.model.presentation
 	_landed_at = at
 	_landed_presentation = presentation
@@ -275,6 +274,7 @@ func _update_drift(delta: float) -> void:
 		_end_drift()  # picked up for another cast, or reeled in
 		return
 	drift.tip = _tip_m()
+	drift.downstream = _river.downstream_at(drift.fly)  # it turns as the fly rounds a bend
 	if (_gestures.looped or Input.is_action_just_pressed(Controls.MEND)) and not _fly_taken:
 		drift.mend()
 		if drift.over_mended:
