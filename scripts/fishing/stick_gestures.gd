@@ -5,6 +5,10 @@ extends RefCounted
 ##
 ## A loop over the top passes straight up too, so a flick has to come up through
 ## the middle: a sweep round the rim is a mend, however fast.
+##
+## The stick is only seen once a frame, so a flick's start and end are worked out
+## between frames. Timed from frame to frame, the same flick would count at 60
+## frames a second and be missed at 40.
 
 const LOOP_RADIUS := 0.6  # stick must be pushed this far out to count toward a loop
 const CENTER_RADIUS := 0.3
@@ -13,7 +17,7 @@ const LOOP_MAX_TIME := 0.9
 
 const FLICK_REST_Y := -0.35  # stick y above this counts as "not flicked yet"
 const FLICK_UP_Y := -0.85
-const FLICK_MAX_TIME := 0.12
+const FLICK_MAX_TIME := 0.115  # s from one to the other, timed between frames
 const FLICK_MAX_X := 0.5
 const FLICK_SIDE_X := 0.7  # out past this, the stick is sweeping round, not flicking
 
@@ -32,11 +36,16 @@ var _loop_needs_center := false
 var _rest_at := -1.0
 var _middle_at := -1.0
 var _flick_spent := false
+## The stick last frame, and when.
+var _last := Vector2.ZERO
+var _last_at := -1.0
 
 
 func update(now: float, stick: Vector2) -> void:
 	looped = _update_loop(now, stick)
 	flicked = _update_flick(now, stick)
+	_last = stick
+	_last_at = now
 
 
 func _update_loop(now: float, stick: Vector2) -> bool:
@@ -77,8 +86,29 @@ func _update_flick(now: float, stick: Vector2) -> bool:
 		return false
 	if _flick_spent or _rest_at < 0.0:
 		return false
+	if _last.y > FLICK_REST_Y and _rest_at == _last_at:
+		# It left rest somewhere in this frame.
+		_rest_at = _between(now, inverse_lerp(_last.y, stick.y, FLICK_REST_Y))
+		if _middle_at == _last_at:
+			_middle_at = _rest_at
 	if stick.y <= FLICK_UP_Y and absf(stick.x) <= FLICK_MAX_X:
 		_flick_spent = true
-		raised = now - _rest_at <= FLICK_MAX_TIME
-		return _middle_at >= 0.0 and now - _middle_at <= FLICK_MAX_TIME
+		var up_at := _up_at(now, stick)
+		raised = up_at - _rest_at <= FLICK_MAX_TIME
+		return _middle_at >= 0.0 and up_at - _middle_at <= FLICK_MAX_TIME
 	return false
+
+
+## When in this frame the stick got all the way up, and near enough the middle.
+func _up_at(now: float, stick: Vector2) -> float:
+	var part := 0.0
+	if _last.y > FLICK_UP_Y:
+		part = inverse_lerp(_last.y, stick.y, FLICK_UP_Y)
+	if absf(_last.x) > FLICK_MAX_X:
+		part = maxf(part, inverse_lerp(_last.x, stick.x, signf(_last.x) * FLICK_MAX_X))
+	return _between(now, part)
+
+
+## The time `part` of the way (0 to 1) from the last frame to this one.
+func _between(now: float, part: float) -> float:
+	return lerpf(_last_at, now, clampf(part, 0.0, 1.0))

@@ -16,6 +16,7 @@ var _fishing: Node
 func _initialize() -> void:
 	_test_loops_are_never_flicks()
 	_test_raised()
+	_test_flicks_at_any_frame_rate()
 	_test_wake_trails_the_pull()
 	_test_washed_up()
 	_run.call_deferred()
@@ -52,6 +53,25 @@ func _test_raised() -> void:
 			g.update(t, stick)
 			raised = raised or g.raised
 		_check(raised == row[1], "gesture: a %.1f s sweep %s the rod" % [row[0], "raises" if row[1] else "doesn't raise"])
+
+
+## The same flick of the thumb sets the hook, or doesn't, whatever the frame rate:
+## a Deck runs at 40, 60 or 90, and a browser tab can drop to 30.
+func _test_flicks_at_any_frame_rate() -> void:
+	for row: Array in [[0.1, true], [0.18, true], [0.22, true], [0.26, false], [0.4, false]]:
+		var wrong := PackedStringArray()
+		for fps: float in [30.0, 40.0, 60.0, 90.0, 120.0]:
+			for part: float in [0.0, 0.25, 0.5, 0.75]:  # where between two frames it starts
+				var g := StickGestures.new()
+				var flicked := false
+				for i in int(fps):
+					var t := i / fps
+					g.update(t, Vector2(0.1, -clampf((t - 0.2 - part / fps) / row[0], 0.0, 1.0)))
+					flicked = flicked or g.flicked
+				if flicked != row[1]:
+					wrong.append("%d fps" % fps)
+		_check(wrong.is_empty(), "gesture: a %.2f s push up %s at any frame rate (wrong at: %s)" % [
+			row[0], "sets the hook" if row[1] else "isn't a flick", ", ".join(wrong)])
 
 
 ## The stick, a frame at a time: at rest, out to the side, then half a circle
@@ -147,9 +167,14 @@ func _run() -> void:
 		quit(1)
 
 
+## The sweep by game time, so it takes as long at any frame rate.
 func _sweep(from_left: bool) -> void:
-	for stick in _loop(0.35, from_left):
-		_stick(stick)
+	var sticks := _loop(0.35, from_left)
+	var start: float = _cast._time
+	var i := 0
+	while i < sticks.size() - 1:
+		i = mini(roundi((_cast._time - start) / DT), sticks.size() - 1)
+		_stick(sticks[i])
 		await process_frame
 	await process_frame
 

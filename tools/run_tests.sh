@@ -12,6 +12,8 @@
 #   JOBS=4 tools/run_tests.sh           # the same tests, four at a time
 #   FAST=1 tools/run_tests.sh           # the same tests, with game time running as
 #                                       # fast as the computer can, at a steady 60 fps
+#   FAST=1 FPS=40 tools/run_tests.sh    # the same at another frame rate: a Deck runs
+#                                       # at 40, 60 or 90, a Mac at up to 120
 # Use FAST and JOBS together while working (under a minute), and the plain run
 # before the last commit: only that one plays at real speed, as CI does.
 # Godot is found from $GODOT, then `godot` on PATH, then the macOS app.
@@ -35,7 +37,7 @@ fi
 FILTER="${1:-}"
 JOBS="${JOBS:-1}"
 PACE_ARGS=""
-[ -z "${FAST:-}" ] || PACE_ARGS="--fixed-fps 60"
+[ -z "${FAST:-}" ] || PACE_ARGS="--fixed-fps ${FPS:-60}"
 ERROR_PATTERN='SCRIPT ERROR|Parse Error|^ERROR:|^USER ERROR:'
 TIMEOUT_SECS=300
 LOG_DIR="$(mktemp -d)"
